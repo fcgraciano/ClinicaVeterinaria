@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../includes/autenticacao.php';
 require_once __DIR__ . '/../includes/conexao.php';
 $conn = $conexao;
-
+//correção do erro com a conexão php 
 
 $mensagem = '';
 $tipoMensagem = 'success';
