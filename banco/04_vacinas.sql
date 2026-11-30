@@ -127,6 +127,8 @@ CREATE TABLE IF NOT EXISTS vacinas_aplicadas (
     animal_id         INT NOT NULL,
     vacina_id         INT NOT NULL,
     data_aplicacao    DATE NOT NULL,
+    triagem           VARCHAR(120) NULL,
+    peso              DECIMAL(5,2) NULL,
     data_proxima_dose DATE NULL,
     lote              VARCHAR(50)  NULL,
     veterinario       VARCHAR(120) NULL,
@@ -309,3 +311,12 @@ DO
 
 -- Ver se o animal está ligado a um tutor (sem isso não há aviso):
 -- SELECT Animalid, Nome, tutor_id, ativo FROM animais;
+
+-- ------------------------------------------------------------
+-- 7) COMPATIBILIDADE COM BANCOS JÁ CRIADOS
+--    As colunas triagem e peso passaram a ser registradas na
+--    aplicação. Rode este bloco uma vez no banco existente.
+-- ------------------------------------------------------------
+ALTER TABLE vacinas_aplicadas
+    ADD COLUMN IF NOT EXISTS triagem VARCHAR(120) NULL AFTER data_aplicacao,
+    ADD COLUMN IF NOT EXISTS peso    DECIMAL(5,2) NULL AFTER triagem;
