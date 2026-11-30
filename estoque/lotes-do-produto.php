@@ -43,11 +43,12 @@ try {
 include __DIR__ . '/../includes/cabecalho.php';
 ?>
 
+<div class="col-lg-8 mx-auto">
 <h1 class="mb-3">Detalhes do produto</h1>
 
 <?php if ($produtos): ?>
     <form method="get" action="lotes-do-produto.php" class="row g-3 align-items-end mb-4">
-        <div class="col-md-5">
+        <div class="col-md">
             <label class="form-label" for="produto_id">Produto</label>
             <select class="form-select" id="produto_id" name="produto_id" required>
                 <option value="">Selecione</option>
@@ -117,5 +118,7 @@ include __DIR__ . '/../includes/cabecalho.php';
 <?php endif; ?>
 
 <a class="btn btn-outline-secondary" href="index.php">Voltar ao estoque</a>
+
+</div>
 
 <?php include __DIR__ . '/../includes/rodape.php'; ?>

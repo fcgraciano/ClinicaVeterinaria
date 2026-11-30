@@ -95,6 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 include __DIR__ . '/../includes/cabecalho.php';
 ?>
 
+<div class="col-lg-6 mx-auto">
 <h1 class="mb-3">Cadastrar fornecedor</h1>
 
 <?php if ($cadastrado): ?>
@@ -104,7 +105,7 @@ include __DIR__ . '/../includes/cabecalho.php';
     <div class="alert alert-danger" role="alert"><?= $erroCadastro ?></div>
 <?php endif; ?>
 
-<form method="post" action="cadastrar-fornecedor.php" class="card card-body col-lg-6">
+<form method="post" action="cadastrar-fornecedor.php" class="card card-body">
     <?php foreach ($campos as $campo => $configuracao): ?>
         <div class="mb-3">
             <label class="form-label" for="<?= $campo ?>"><?= $configuracao['rotulo'] ?></label>
@@ -131,5 +132,7 @@ include __DIR__ . '/../includes/cabecalho.php';
         <a class="btn btn-outline-secondary" href="index.php">Cancelar</a>
     </div>
 </form>
+
+</div>
 
 <?php include __DIR__ . '/../includes/rodape.php'; ?>

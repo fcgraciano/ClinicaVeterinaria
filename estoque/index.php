@@ -1,19 +1,60 @@
-<?php include __DIR__ . '/../includes/cabecalho.php'; ?>
-<h1>Estoque</h1>
-<a class="btn btn-primary" href="listar-produtos.php">Consultar produtos</a>
-<a class="btn btn-primary" href="adicionar-produto.php">Adicionar produto</a>
+<?php
+$atalhos = [
+    'Cadastros' => [
+        ['Cadastrar categoria', 'cadastrar-categoria.php', 'tags'],
+        ['Cadastrar fornecedor', 'cadastrar-fornecedor.php', 'truck'],
+    ],
+    'Movimentações' => [
+        ['Registrar entrada de lote', 'registrar-entrada-de-lote.php', 'box-arrow-in-down'],
+        ['Registrar saída de estoque', 'registrar-saida-de-estoque.php', 'box-arrow-up'],
+        ['Registrar perda ou descarte', 'registrar-perda-ou-descarte.php', 'trash3'],
+    ],
+    'Consultas' => [
+        ['Lotes por produto', 'lotes-do-produto.php', 'boxes'],
+        ['Histórico de movimentações', 'historico-movimentacoes.php', 'clock-history'],
+        ['Itens para reposição', 'alerta-estoque-minimo.php', 'clipboard-check'],
+        ['Relatório de vencimentos', 'relatorio-vencimentos.php', 'calendar3'],
+    ],
+];
+include __DIR__ . '/../includes/cabecalho.php';
+?>
 
-<a class="btn btn-primary" href="cadastrar-categoria.php">Cadastrar categoria</a>
-<a class="btn btn-primary" href="cadastrar-fornecedor.php">Cadastrar fornecedor</a>
-<a class="btn btn-primary" href="registrar-entrada-de-lote.php">Registrar entrada de lote</a>
-<a class="btn btn-primary" href="registrar-saida-de-estoque.php">Registrar saída de estoque</a>
-<a class="btn btn-primary" href="alerta-estoque-minimo.php">Consultar itens para reposição</a>
-<a class="btn btn-primary" href="registrar-perda-ou-descarte.php">Registrar perda ou descarte</a>
-<a class="btn btn-primary" href="historico-movimentacoes.php">Consultar histórico</a>
-<a class="btn btn-primary" href="relatorio-vencimentos.php">Consultar vencimentos de lotes</a>
-<a class="btn btn-primary" href="lotes-do-produto.php">Consultar lotes de um produto</a>
-<?php include __DIR__ . '/painel-alerta-estoque-minimo.php'; ?>
+<link rel="stylesheet" href="painel-estoque.css">
+<div class="painel-estoque">
+    <header class="estoque-capa">
+        <div class="estoque-capa-titulo">
+            <span class="estoque-capa-icone"><i class="bi bi-box-seam" aria-hidden="true"></i></span>
+            <h1>Estoque</h1>
+        </div>
+        <div class="estoque-acoes">
+            <a class="btn btn-light" href="listar-produtos.php"><i class="bi bi-search" aria-hidden="true"></i> Consultar produtos</a>
+            <a class="btn btn-outline-light" href="adicionar-produto.php"><i class="bi bi-plus-lg" aria-hidden="true"></i> Adicionar produto</a>
+        </div>
+    </header>
 
-<?php include __DIR__ . '/painel-alerta-vencimento.php'; ?>
+    <nav class="estoque-atalhos" aria-label="Atalhos do estoque">
+        <?php foreach ($atalhos as $titulo => $itens): ?>
+            <section class="estoque-grupo">
+                <h2><?= htmlspecialchars($titulo) ?></h2>
+                <ul>
+                    <?php foreach ($itens as [$rotulo, $destino, $icone]): ?>
+                        <li>
+                            <a href="<?= htmlspecialchars($destino) ?>">
+                                <i class="bi bi-<?= htmlspecialchars($icone) ?> estoque-atalho-icone" aria-hidden="true"></i>
+                                <span><?= htmlspecialchars($rotulo) ?></span>
+                                <i class="bi bi-chevron-right estoque-seta" aria-hidden="true"></i>
+                            </a>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </section>
+        <?php endforeach; ?>
+    </nav>
 
-<?php include '../includes/rodape.php'; ?>
+    <div class="estoque-alertas">
+        <?php include __DIR__ . '/painel-alerta-estoque-minimo.php'; ?>
+        <?php include __DIR__ . '/painel-alerta-vencimento.php'; ?>
+    </div>
+</div>
+
+<?php include __DIR__ . '/../includes/rodape.php'; ?>

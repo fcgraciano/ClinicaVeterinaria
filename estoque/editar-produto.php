@@ -1,10 +1,11 @@
 <?php include __DIR__ . '/../includes/cabecalho.php'; ?>
 
+<div class="col-lg-7 mx-auto">
 <h1 class="mb-3">Editar produto</h1>
 <p id="situacao-edicao" role="status">Carregando produto…</p>
 <noscript><p>Ative o JavaScript para carregar e atualizar o produto pela API.</p></noscript>
 
-<form id="form-edicao-produto" action="api-editar-produto.php" method="post" class="col-lg-7 mb-3" hidden>
+<form id="form-edicao-produto" action="api-editar-produto.php" method="post" class="mb-3" hidden>
     <input type="hidden" name="token">
     <div class="mb-3">
         <label class="form-label" for="nome">Nome</label>
@@ -32,5 +33,7 @@
 
 <a class="btn btn-outline-secondary" href="listar-produtos.php">Voltar aos produtos</a>
 <script src="editar-produto.js" defer></script>
+
+</div>
 
 <?php include __DIR__ . '/../includes/rodape.php'; ?>

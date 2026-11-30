@@ -31,7 +31,7 @@ if ($enviado && !isset($erros['estoque_minimo']) && !ctype_digit($valores['estoq
 include __DIR__ . '/../includes/cabecalho.php';
 ?>
 
-<div class="row">
+<div class="row justify-content-center">
     <div class="col-lg-8">
         <h1 class="mb-3">Adicionar produto</h1>
 

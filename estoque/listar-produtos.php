@@ -2,7 +2,7 @@
 
 <h1 class="mb-3">Consultar produtos</h1>
 
-<form id="busca-produtos" class="row g-3 align-items-end mb-3" action="api-produtos.php" method="get">
+<form id="busca-produtos" class="row g-3 align-items-end justify-content-center mb-3" action="api-produtos.php" method="get">
     <div class="col-md-6">
         <label class="form-label" for="busca">Nome ou código de barras</label>
         <input class="form-control" type="search" id="busca" name="busca" maxlength="150">

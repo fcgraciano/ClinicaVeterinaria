@@ -169,6 +169,7 @@ try {
 include __DIR__ . '/../includes/cabecalho.php';
 ?>
 
+<div class="col-lg-6 mx-auto">
 <h1 class="mb-3">Registrar saída de estoque</h1>
 
 <?php if ($saldo !== null): ?>
@@ -186,7 +187,7 @@ include __DIR__ . '/../includes/cabecalho.php';
 <?php endif; ?>
 
 <?php if ($lotes): ?>
-    <form method="post" action="registrar-saida-de-estoque.php" class="card card-body col-lg-6">
+    <form method="post" action="registrar-saida-de-estoque.php" class="card card-body">
         <input type="hidden" name="token" value="<?= htmlspecialchars($_SESSION['saida_estoque_token']) ?>">
         <div class="mb-3">
             <label class="form-label" for="lote_id">Lote por ordem de validade (FEFO)</label>
@@ -265,5 +266,7 @@ include __DIR__ . '/../includes/cabecalho.php';
     <?php endforeach; ?>
     <a class="btn btn-outline-secondary" href="index.php">Voltar ao estoque</a>
 <?php endif; ?>
+
+</div>
 
 <?php include __DIR__ . '/../includes/rodape.php'; ?>
