@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['anular_id'])) {
     }
     $stmtAnular->close();
 }
-
+// Filtros por data, categoria e status
 // 2. Filtros de consulta (GET)
 $dataInicio = $_GET['data_inicio'] ?? '';
 $dataFim    = $_GET['data_fim'] ?? '';
@@ -89,7 +89,7 @@ foreach ($pagamentos as $p) {
 <?php include __DIR__ . '/../includes/cabecalho.php'; ?>
 <div class="container py-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h1 class="h3 mb-0">Histórico</h1>
+        <h1 class="h3 mb-0">Histórico e Controle de Pagamentos</h1>
         <a href="index.php" class="btn btn-outline-secondary btn-sm">Voltar ao Financeiro</a>
     </div>
 
