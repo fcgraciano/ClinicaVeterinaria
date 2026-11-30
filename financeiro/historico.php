@@ -79,12 +79,21 @@ $categoriasRes = $conn->query('SELECT DISTINCT categoria FROM pagamentos ORDER B
 $categoriasDisponiveis = $categoriasRes ? $categoriasRes->fetch_all(MYSQLI_ASSOC) : [];
 
 
-$totalAtivo = 0.0;
+$totalPago = 0.0;
+$qtdPago = 0;
+$totalAnulado = 0.0;
+$qtdAnulado = 0;
+
 foreach ($pagamentos as $p) {
     if ($p['status'] === 'pago') {
-        $totalAtivo += (float) $p['valor'];
+        $totalPago += (float) $p['valor'];
+        $qtdPago++;
+    } else {
+        $totalAnulado += (float) $p['valor'];
+        $qtdAnulado++;
     }
 }
+
 ?>
 <?php include __DIR__ . '/../includes/cabecalho.php'; ?>
 <div class="container py-4">
@@ -138,10 +147,24 @@ foreach ($pagamentos as $p) {
         </div>
     </form>
 
-    <!-- Resumo -->
-    <div class="mb-3 text-end">
-        <strong>Total válido no filtro:</strong>
-        R$ <?= number_format($totalAtivo, 2, ',', '.') ?>
+   <!-- Resumo -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <div class="card border-success shadow-sm">
+                <div class="card-body">
+                    <div class="text-muted small">Total Pago (<?= $qtdPago ?> registro<?= $qtdPago === 1 ? '' : 's' ?>)</div>
+                    <div class="h4 mb-0 text-success">R$ <?= number_format($totalPago, 2, ',', '.') ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card border-danger shadow-sm">
+                <div class="card-body">
+                    <div class="text-muted small">Total Anulado (<?= $qtdAnulado ?> registro<?= $qtdAnulado === 1 ? '' : 's' ?>)</div>
+                    <div class="h4 mb-0 text-danger">R$ <?= number_format($totalAnulado, 2, ',', '.') ?></div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- Tabela de histórico -->
