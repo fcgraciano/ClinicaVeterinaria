@@ -6,7 +6,7 @@ $conn = $conexao;
 
 $mensagem = '';
 $tipoMensagem = 'success';
-
+// Atualizacao de status para anulado
 // 1. Anulação de pagamento (POST)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['anular_id'])) {
     $idAnular = (int) $_POST['anular_id'];
@@ -89,7 +89,7 @@ foreach ($pagamentos as $p) {
 <?php include __DIR__ . '/../includes/cabecalho.php'; ?>
 <div class="container py-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h1 class="h3 mb-0">Histórico de Pagamentos</h1>
+        <h1 class="h3 mb-0">Histórico</h1>
         <a href="index.php" class="btn btn-outline-secondary btn-sm">Voltar ao Financeiro</a>
     </div>
 
