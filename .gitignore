@@ -1,0 +1,6 @@
+# Documentos (Word/PDF) não versionados
+*.docx
+*.pdf
+
+# Logs locais de notificação
+vacinas/log_notificacoes.txt

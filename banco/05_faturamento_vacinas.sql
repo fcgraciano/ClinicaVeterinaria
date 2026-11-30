@@ -2,13 +2,13 @@
 --  RELATÓRIO: FATURAMENTO POR CATEGORIA DE VACINA
 --  Arquivo: banco/05_faturamento_vacinas.sql
 --
---  Depende das tabelas dos módulos Financeiro/Prontuário:
+--  Depende das tabelas dos módulos Financeiro/Vacinas:
 --      pagamentos(Pagamentoid, Valor, DataPagamento, Animalid)
---      vacinas_aplicacadas(Aplicacaoid, TipoVacina, Valor,
---                          Pago, Pagamentoid, ...)
+--      vacinas_aplicadas(id, vacina_id, dose, pago, valor, pagamento_id, ...)
+--      vacinas(Vacinaid, TipoVacina, Valor, ...)
 --
---  Rode depois do script que cria essas tabelas.
---  O nome usado como categoria é vacinas_aplicacadas.TipoVacina.
+--  Rode depois do script banco/04_vacinas.sql.
+--  O nome usado como categoria é vacinas.TipoVacina.
 --
 --  A view soma o valor efetivamente registrado em pagamentos
 --  (e não o valor previsto na aplicação), para que o relatório
@@ -33,10 +33,12 @@ FROM (
         p.Pagamentoid,
         p.Valor         AS valor,
         p.DataPagamento AS data_pagamento,
-        COALESCE(MAX(va.TipoVacina), 'Sem categoria') AS categoria_vacina
+        COALESCE(MAX(v.TipoVacina), 'Sem categoria') AS categoria_vacina
     FROM pagamentos p
-    LEFT JOIN vacinas_aplicacadas va
-           ON va.Pagamentoid = p.Pagamentoid
+    LEFT JOIN vacinas_aplicadas va
+           ON va.pagamento_id = p.Pagamentoid
+    LEFT JOIN vacinas v
+           ON v.Vacinaid = va.vacina_id
     GROUP BY p.Pagamentoid, p.Valor, p.DataPagamento
 ) t
 GROUP BY t.categoria_vacina
@@ -51,20 +53,22 @@ ORDER BY total_faturado DESC;
 
 -- Versão simples, sem a view (uma linha por pagamento):
 -- SELECT
---     va.TipoVacina              AS categoria_vacina,
+--     v.TipoVacina                  AS categoria_vacina,
 --     COUNT(DISTINCT p.Pagamentoid) AS quantidade_pagamentos,
---     SUM(p.Valor)               AS total_faturado
+--     SUM(p.Valor)                  AS total_faturado
 -- FROM pagamentos p
--- JOIN vacinas_aplicacadas va ON va.Pagamentoid = p.Pagamentoid
--- GROUP BY va.TipoVacina
+-- JOIN vacinas_aplicadas va ON va.pagamento_id = p.Pagamentoid
+-- JOIN vacinas v ON v.Vacinaid = va.vacina_id
+-- GROUP BY v.TipoVacina
 -- ORDER BY total_faturado DESC;
 
 -- Faturamento por categoria em um período:
 -- SELECT
---     va.TipoVacina AS categoria_vacina,
---     SUM(p.Valor)  AS total_faturado
+--     v.TipoVacina AS categoria_vacina,
+--     SUM(p.Valor) AS total_faturado
 -- FROM pagamentos p
--- JOIN vacinas_aplicacadas va ON va.Pagamentoid = p.Pagamentoid
+-- JOIN vacinas_aplicadas va ON va.pagamento_id = p.Pagamentoid
+-- JOIN vacinas v ON v.Vacinaid = va.vacina_id
 -- WHERE p.DataPagamento BETWEEN '2026-01-01' AND '2026-12-31'
--- GROUP BY va.TipoVacina
+-- GROUP BY v.TipoVacina
 -- ORDER BY total_faturado DESC;

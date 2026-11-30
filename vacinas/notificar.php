@@ -173,8 +173,12 @@ if ($ehWeb) {
 
     echo '<p class="small text-secondary">Log: '
         . htmlspecialchars(ARQUIVO_LOG) . '</p>';
+    echo '<div class="d-flex flex-wrap gap-2">';
     echo '<a class="btn btn-outline-secondary btn-sm" href="index.php">'
         . 'Voltar para Vacinas</a>';
+    echo '<a class="btn btn-outline-primary btn-sm" href="vencer.php">'
+        . 'Ver vacinas a vencer</a>';
+    echo '</div>';
 
     include __DIR__ . '/../includes/rodape.php';
 } else {

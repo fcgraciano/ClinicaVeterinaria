@@ -90,6 +90,23 @@ CREATE TABLE IF NOT EXISTS vacinas (
     PRIMARY KEY (Vacinaid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Garante que Valor existe caso vacinas tenha sido criada antes.
+ALTER TABLE vacinas
+    ADD COLUMN IF NOT EXISTS Valor DECIMAL(10,2) NOT NULL DEFAULT 0.00 AFTER QuantidadeLote;
+
+-- Pagamentos do módulo Financeiro (vinculados às aplicações pagas).
+CREATE TABLE IF NOT EXISTS pagamentos (
+    Pagamentoid   INT NOT NULL AUTO_INCREMENT,
+    Valor         DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    DataPagamento DATE NOT NULL,
+    Animalid      INT NOT NULL,
+    PRIMARY KEY (Pagamentoid),
+    KEY idx_pag_animal (Animalid),
+    CONSTRAINT fk_pag_animal
+        FOREIGN KEY (Animalid) REFERENCES animais (Animalid)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Se as tabelas já existiam sem estas colunas, adiciona agora.
 -- ADD COLUMN IF NOT EXISTS é suportado pelo MariaDB 10.x (XAMPP).
 ALTER TABLE animais
@@ -126,6 +143,7 @@ CREATE TABLE IF NOT EXISTS vacinas_aplicadas (
     id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
     animal_id         INT NOT NULL,
     vacina_id         INT NOT NULL,
+    dose              INT NOT NULL DEFAULT 1,
     data_aplicacao    DATE NOT NULL,
     triagem           VARCHAR(120) NULL,
     peso              DECIMAL(5,2) NULL,
@@ -133,17 +151,24 @@ CREATE TABLE IF NOT EXISTS vacinas_aplicadas (
     lote              VARCHAR(50)  NULL,
     veterinario       VARCHAR(120) NULL,
     observacoes       TEXT         NULL,
+    pago              TINYINT(1)   NOT NULL DEFAULT 0,
+    valor             DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    pagamento_id      INT NULL,
     status            ENUM('ativa','cancelada') NOT NULL DEFAULT 'ativa',
     criado_em         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_va_animal (animal_id),
     KEY idx_va_proxima_dose (data_proxima_dose, status),
+    KEY idx_va_pagamento (pagamento_id),
     CONSTRAINT fk_va_animal
         FOREIGN KEY (animal_id) REFERENCES animais (Animalid)
         ON DELETE CASCADE,
     CONSTRAINT fk_va_vacina
         FOREIGN KEY (vacina_id) REFERENCES vacinas (Vacinaid)
-        ON DELETE RESTRICT
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_va_pagamento
+        FOREIGN KEY (pagamento_id) REFERENCES pagamentos (Pagamentoid)
+        ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Notificações geradas para os tutores.
@@ -206,12 +231,11 @@ SELECT
     END                                     AS situacao
 FROM vacinas_aplicadas va
 JOIN animais  a ON a.Animalid = va.animal_id
-JOIN tutores  t ON t.id       = a.tutor_id
+LEFT JOIN tutores t ON t.id = a.tutor_id AND t.ativo = 1
 JOIN vacinas  v ON v.Vacinaid = va.vacina_id
 WHERE va.status = 'ativa'
   AND va.data_proxima_dose IS NOT NULL
-  AND a.ativo = 1
-  AND t.ativo = 1;
+  AND a.ativo = 1;
 
 -- ------------------------------------------------------------
 -- 4) PROCEDURE: GERA AS NOTIFICAÇÕES
@@ -314,9 +338,47 @@ DO
 
 -- ------------------------------------------------------------
 -- 7) COMPATIBILIDADE COM BANCOS JÁ CRIADOS
---    As colunas triagem e peso passaram a ser registradas na
---    aplicação. Rode este bloco uma vez no banco existente.
+--    Adiciona as colunas unificadas (triagem, peso, dose, pago,
+--    valor, pagamento_id) e a FK de pagamento de forma idempotente.
 -- ------------------------------------------------------------
 ALTER TABLE vacinas_aplicadas
-    ADD COLUMN IF NOT EXISTS triagem VARCHAR(120) NULL AFTER data_aplicacao,
-    ADD COLUMN IF NOT EXISTS peso    DECIMAL(5,2) NULL AFTER triagem;
+    ADD COLUMN IF NOT EXISTS dose         INT NOT NULL DEFAULT 1 AFTER vacina_id,
+    ADD COLUMN IF NOT EXISTS triagem      VARCHAR(120) NULL AFTER data_aplicacao,
+    ADD COLUMN IF NOT EXISTS peso         DECIMAL(5,2) NULL AFTER triagem,
+    ADD COLUMN IF NOT EXISTS pago         TINYINT(1) NOT NULL DEFAULT 0 AFTER observacoes,
+    ADD COLUMN IF NOT EXISTS valor        DECIMAL(10,2) NOT NULL DEFAULT 0.00 AFTER pago,
+    ADD COLUMN IF NOT EXISTS pagamento_id INT NULL AFTER valor;
+
+SET @tem_idx_va_pag := (
+    SELECT COUNT(*)
+    FROM information_schema.statistics
+    WHERE table_schema = DATABASE()
+      AND table_name = 'vacinas_aplicadas'
+      AND index_name = 'idx_va_pagamento'
+);
+SET @sql_idx_va_pag := IF(
+    @tem_idx_va_pag = 0,
+    'ALTER TABLE vacinas_aplicadas ADD KEY idx_va_pagamento (pagamento_id)',
+    'SELECT 1'
+);
+PREPARE stmt_idx_va_pag FROM @sql_idx_va_pag;
+EXECUTE stmt_idx_va_pag;
+DEALLOCATE PREPARE stmt_idx_va_pag;
+
+SET @tem_fk_va_pag := (
+    SELECT COUNT(*)
+    FROM information_schema.table_constraints
+    WHERE constraint_schema = DATABASE()
+      AND table_name = 'vacinas_aplicadas'
+      AND constraint_name = 'fk_va_pagamento'
+);
+SET @sql_fk_va_pag := IF(
+    @tem_fk_va_pag = 0,
+    'ALTER TABLE vacinas_aplicadas ADD CONSTRAINT fk_va_pagamento
+        FOREIGN KEY (pagamento_id) REFERENCES pagamentos (Pagamentoid)
+        ON DELETE SET NULL',
+    'SELECT 1'
+);
+PREPARE stmt_fk_va_pag FROM @sql_fk_va_pag;
+EXECUTE stmt_fk_va_pag;
+DEALLOCATE PREPARE stmt_fk_va_pag;
