@@ -1,4 +1,4 @@
-- Criação do banco de dados e tabelas para o módulo financeiro 
+--Criação do banco de dados e tabelas para o módulo financeiro 
 USE patas_db;
 
 CREATE TABLE IF NOT EXISTS pagamentos (
