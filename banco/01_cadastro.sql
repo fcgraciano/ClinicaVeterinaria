@@ -47,3 +47,7 @@ CREATE TABLE IF NOT EXISTS animais (
         ON UPDATE CASCADE
 
 );
+
+-- Atualização para registro de falecimento dos animais
+ALTER TABLE animais
+ADD COLUMN IF NOT EXISTS data_obito DATE DEFAULT NULL;
