@@ -1,5 +1,4 @@
---Criação do banco de dados e tabelas para o módulo financeiro 
-USE patas_db;
+
 
 CREATE TABLE IF NOT EXISTS pagamentos (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -17,7 +16,7 @@ CREATE TABLE IF NOT EXISTS pagamentos (
     INDEX idx_pagamentos_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Registros de exemplo 
+
 INSERT INTO pagamentos (descricao, categoria, valor, data_pagamento, status) VALUES
 ('Consulta clínica - Thor', 'Consulta', 150.00, '2026-11-25', 'pago'),
 ('Vacina V10 - Mel', 'Vacina', 120.00, '2026-11-26', 'pago'),
