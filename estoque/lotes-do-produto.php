@@ -7,6 +7,14 @@ $produtos = [];
 $dados = null;
 $statusLote = ['ativo' => 'Ativo', 'bloqueado' => 'Bloqueado', 'vencido' => 'Vencido'];
 
+function exibirSaldoProduto(string $saldo): string
+{
+    if (strpos($saldo, '.') !== false) {
+        $saldo = rtrim(rtrim($saldo, '0'), '.');
+    }
+    return str_replace('.', ',', $saldo);
+}
+
 if (!is_string($produtoId) || ($produtoId !== '' &&
     (!preg_match('/\A[1-9][0-9]{0,9}\z/', $produtoId) || $produtoId > 4294967295))) {
     $produtoId = '';
@@ -35,7 +43,7 @@ try {
 include __DIR__ . '/../includes/cabecalho.php';
 ?>
 
-<h1 class="mb-3">Lotes do produto</h1>
+<h1 class="mb-3">Detalhes do produto</h1>
 
 <?php if ($produtos): ?>
     <form method="get" action="lotes-do-produto.php" class="row g-3 align-items-end mb-4">
@@ -69,7 +77,10 @@ include __DIR__ . '/../includes/cabecalho.php';
         <dd class="col-sm-8"><?= htmlspecialchars($dados['produto']['codigo_barras']) ?></dd>
         <dt class="col-sm-4">Estoque mínimo</dt>
         <dd class="col-sm-8"><?= htmlspecialchars((string) $dados['produto']['estoque_minimo']) ?></dd>
+        <dt class="col-sm-4">Saldo total</dt>
+        <dd class="col-sm-8"><?= htmlspecialchars(exibirSaldoProduto((string) $dados['produto']['saldo_total'])) ?></dd>
     </dl>
+    <h3 class="h5">Lotes</h3>
     <?php if (!$dados['lotes']): ?>
         <div class="alert alert-info" role="status">Este produto ainda não tem lotes cadastrados.</div>
     <?php else: ?>
@@ -90,17 +101,13 @@ include __DIR__ . '/../includes/cabecalho.php';
                         $validade = $lote['data_validade'] === null
                             ? 'Sem validade'
                             : (new DateTimeImmutable($lote['data_validade']))->format('d/m/Y');
-                        $saldo = (string) $lote['saldo'];
-                        if (strpos($saldo, '.') !== false) {
-                            $saldo = rtrim(rtrim($saldo, '0'), '.');
-                        }
                         ?>
                         <tr id="lote-<?= htmlspecialchars((string) $lote['id']) ?>">
                             <th scope="row"><?= htmlspecialchars($lote['numero_lote']) ?></th>
                             <td><?= htmlspecialchars($lote['fornecedor']) ?></td>
                             <td><?= htmlspecialchars($statusLote[$lote['status']] ?? $lote['status']) ?></td>
                             <td><?= $validade ?></td>
-                            <td class="text-end"><?= htmlspecialchars(str_replace('.', ',', $saldo)) ?></td>
+                            <td class="text-end"><?= htmlspecialchars(exibirSaldoProduto((string) $lote['saldo'])) ?></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
