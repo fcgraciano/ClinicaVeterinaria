@@ -3,6 +3,9 @@
 
 require_once "conexaoBD.php";
 
+require_once "../proteger_financeiro.php";
+
+
 $nome = "Administrador";
 $cpf = "000.000.000-00";
 $email = "admin@patascia.com";

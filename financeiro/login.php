@@ -3,6 +3,8 @@
 
 require_once "conexaoBD.php";
 require_once "sessao.php";
+require_once "../proteger_financeiro.php";
+
 
 if (isset($_SESSION['usuario_id'])) {
     header("Location: index.php");
