@@ -72,6 +72,74 @@ include '../includes/cabecalho.php';
         color: #11796f;
         line-height: 1.2;
     }
+
+    .vacinas-card {
+        background: #ffffff;
+        border: 1px solid #dedede;
+        border-radius: 13px;
+        padding: 30px;
+        height: 100%;
+        transition: all 0.3s ease;
+    }
+
+    .vacinas-card:hover {
+        transform: translateY(-5px);
+        border-color: #11796f;
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.08);
+    }
+
+    .vacinas-icone {
+        width: 65px;
+        height: 65px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: #e5f4f1;
+        color: #11796f;
+        border-radius: 12px;
+        font-size: 30px;
+        margin-bottom: 22px;
+    }
+
+    .vacinas-card h3 {
+        font-size: 21px;
+        font-weight: 600;
+        color: #11796f;
+        margin-bottom: 12px;
+    }
+
+    .vacinas-card p {
+        color: #6c757d;
+        font-size: 15px;
+        line-height: 1.6;
+        min-height: 48px;
+    }
+
+    .vacinas-botao {
+        display: inline-block;
+        background-color: #11796f;
+        color: white !important;
+        text-decoration: none !important;
+        padding: 12px 22px;
+        border-radius: 7px;
+        font-weight: 500;
+        transition: 0.3s;
+        margin-top: 12px;
+    }
+
+    .vacinas-botao:hover {
+        background-color: #0d625a;
+        color: white;
+    }
+
+    .vacinas-info {
+        background-color: #eaf5f3;
+        border-left: 4px solid #11796f;
+        padding: 16px 20px;
+        border-radius: 7px;
+        margin-top: 25px;
+        color: #35645e;
+    }
 </style>
 
 <div class="container vacinas-container">
@@ -111,6 +179,46 @@ include '../includes/cabecalho.php';
                 <div class="vacinas-stat-valor text-danger"><?php echo $atrasadas; ?></div>
             </div>
         </div>
+    </div>
+
+    <!-- Ações principais -->
+    <div class="row">
+        <div class="col-md-6 mb-4">
+            <div class="vacinas-card">
+                <div class="vacinas-icone">
+                    <i class="bi bi-shield-plus"></i>
+                </div>
+                <h3>Registrar Vacinação</h3>
+                <p>
+                    Lance uma nova dose aplicada em um animal, informando vacina,
+                    lote, fabricante, data da aplicação e previsão de reforço.
+                </p>
+                <a href="registrar.php" class="vacinas-botao">
+                    Nova Vacinação <span class="ms-1">→</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="col-md-6 mb-4">
+            <div class="vacinas-card">
+                <div class="vacinas-icone">
+                    <i class="bi bi-card-checklist"></i>
+                </div>
+                <h3>Carteira e Histórico</h3>
+                <p>
+                    Consulte todas as vacinas aplicadas, filtre por animal ou status
+                    de reforço, edite registros ou remova lançamentos.
+                </p>
+                <a href="historico.php" class="vacinas-botao">
+                    Ver Histórico <span class="ms-1">→</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="vacinas-info">
+        <strong>Dica:</strong> Para registrar uma vacinação, o animal já deve estar cadastrado no módulo de
+        <a href="../cadastro/animais.php" class="fw-semibold" style="color: #11796f;">Cadastro de Animais</a>.
     </div>
 
 </div>
