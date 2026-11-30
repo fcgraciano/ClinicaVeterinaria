@@ -17,11 +17,19 @@ function peso_para_float($valor)
     }
 
     $valor = str_replace(' ', '', $valor);
-    if (!preg_match('/^\d{1,3}(?:[.,]\d{1,2})?$/', $valor)) {
+    if (!preg_match('/^(?:\d{1,3}(?:[.,]\d{1,2})?|[.,]\d{1,2})$/', $valor)) {
         return null;
     }
 
     return (float) str_replace(',', '.', $valor);
+}
+
+/**
+ * Data sugerida para a próxima dose: 7 dias após a aplicação.
+ */
+function data_proxima_dose_sugerida($dataAplicacao)
+{
+    return date('Y-m-d', strtotime((string) $dataAplicacao . ' +7 days'));
 }
 
 $mensagensOk = [
@@ -237,7 +245,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 $erro = 'Quantidade insuficiente no lote selecionado.';
             } else {
                 $doseInt = (int) $dose;
-                $retornoParam = $retorno === '' ? null : $retorno;
+                $retornoParam = $retorno === '' ? data_proxima_dose_sugerida($aplicacao) : $retorno;
                 $obsParam = $observacoes === '' ? null : $observacoes;
                 $valorAplicacao = round($doseInt * (float) $vacina['Valor'], 2);
 
@@ -372,6 +380,17 @@ if ($animalPreSelecionado > 0) {
 }
 
 $pagoSelecionado = ($_POST['pago'] ?? '0') === '1';
+
+// Sugestão automática de retorno: 7 dias após a aplicação.
+// O valor pode ser alterado manualmente no formulário.
+$retornoValor = trim((string) ($_POST['retorno'] ?? ''));
+if ($retornoValor === '') {
+    $aplicacaoValor = trim((string) ($_POST['aplicacao'] ?? ''));
+    if (!data_valida($aplicacaoValor)) {
+        $aplicacaoValor = date('Y-m-d');
+    }
+    $retornoValor = data_proxima_dose_sugerida($aplicacaoValor);
+}
 
 // Busca por ID da aplicação, ID do animal ou nome do animal
 $buscaParam = $_GET['busca'] ?? $_POST['busca'] ?? '';
@@ -544,7 +563,7 @@ include __DIR__ . '/../includes/cabecalho.php';
                     <div class="col-12 col-sm-6">
                         <label for="retorno" class="form-label">Retorno (opcional)</label>
                         <input type="date" class="form-control" id="retorno" name="retorno"
-                               value="<?= h($_POST['retorno'] ?? '') ?>">
+                               value="<?= h($retornoValor) ?>">
                     </div>
 
                     <div class="col-12 col-sm-6">
@@ -851,7 +870,7 @@ include __DIR__ . '/../includes/cabecalho.php';
                                                     <i class="bi bi-dash-lg"></i>
                                                 </button>
                                                 <input type="number" class="form-control text-center qtd-vacina"
-                                                       value="0" min="0" max="<?= (int) $vacina['QuantidadeLote'] ?>"
+                                                       value="1" min="0" max="<?= (int) $vacina['QuantidadeLote'] ?>"
                                                        step="1" inputmode="numeric" aria-label="Quantidade a aplicar">
                                                 <button type="button" class="btn btn-outline-secondary btn-mais"
                                                         aria-label="Aumentar quantidade">
@@ -995,6 +1014,36 @@ include __DIR__ . '/../includes/cabecalho.php';
     const erroAplicacao = document.getElementById('erroAplicacao');
     const form = document.getElementById('formAplicacao');
 
+    // Mantém o retorno sugerido (aplicação + 7 dias) até ser editado manualmente.
+    const aplicacaoInput = document.getElementById('aplicacao');
+    const retornoInput = document.getElementById('retorno');
+    let retornoEditado = false;
+
+    if (retornoInput) {
+        retornoInput.addEventListener('change', function () {
+            retornoEditado = true;
+        });
+    }
+
+    if (aplicacaoInput && retornoInput) {
+        aplicacaoInput.addEventListener('change', function () {
+            if (retornoEditado || aplicacaoInput.value === '') {
+                return;
+            }
+
+            const data = new Date(aplicacaoInput.value + 'T00:00:00');
+            if (isNaN(data.getTime())) {
+                return;
+            }
+
+            data.setDate(data.getDate() + 7);
+
+            const dia = String(data.getDate()).padStart(2, '0');
+            const mes = String(data.getMonth() + 1).padStart(2, '0');
+            retornoInput.value = data.getFullYear() + '-' + mes + '-' + dia;
+        });
+    }
+
     function mostrarErroAplicacao(mensagem) {
         erroAplicacao.textContent = mensagem;
         erroAplicacao.classList.remove('d-none');
@@ -1129,8 +1178,8 @@ include __DIR__ . '/../includes/cabecalho.php';
             const maxData = dataInput.max;
             const retorno = document.getElementById('retorno').value;
             const triagem = document.getElementById('triagem').value;
-            const pesoTexto = document.getElementById('peso').value.trim().replace(' ', '').replace(',', '.');
-            const pesoValido = /^\d{1,3}(?:\.\d{1,2})?$/.test(pesoTexto) ? parseFloat(pesoTexto) : NaN;
+            const pesoTexto = document.getElementById('peso').value.trim().replace(/\s/g, '').replace(',', '.');
+            const pesoValido = /^(?:\d{1,3}(?:\.\d{1,2})?|\.\d{1,2})$/.test(pesoTexto) ? parseFloat(pesoTexto) : NaN;
 
             if (animalid === '') {
                 mostrarErroAplicacao('Selecione o animal antes de aplicar a vacina.');
