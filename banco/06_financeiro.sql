@@ -17,11 +17,7 @@ CREATE TABLE IF NOT EXISTS pagamentos (
     INDEX idx_pagamentos_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-<<<<<<< HEAD
--- Registros de exemplo 
-=======
 
->>>>>>> 26462313c13ae0a816f2524267da28e504510c70
 INSERT INTO pagamentos (descricao, categoria, valor, data_pagamento, status) VALUES
 ('Consulta clínica - Thor', 'Consulta', 150.00, '2026-11-25', 'pago'),
 ('Vacina V10 - Mel', 'Vacina', 120.00, '2026-11-26', 'pago'),
