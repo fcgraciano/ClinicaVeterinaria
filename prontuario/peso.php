@@ -1,15 +1,29 @@
 <?php
 require_once __DIR__ . '/functions.php';
 
-$id = (int) ($_GET['id_animal'] ?? $_POST['id_animal'] ?? 0);
+$submittedAnimalId = (
+    $_SERVER['REQUEST_METHOD'] === 'POST'
+        ? ($_POST['id_animal'] ?? '')
+        : ($_GET['id_animal'] ?? '')
+);
+$parsedAnimalId = filter_var($submittedAnimalId, FILTER_VALIDATE_INT);
+$hasSelectedAnimal = $parsedAnimalId !== false && $parsedAnimalId >= 0;
+$id = $hasSelectedAnimal ? $parsedAnimalId : 0;
 $message = '';
+$weightInput = str_replace(',', '.', trim($_POST['peso_kg'] ?? ''));
+$date = $_POST['data_peso'] ?? date('Y-m-d');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $animal = $id > 0 ? get_animal($id) : null;
-    $weight = (float) ($_POST['peso_kg'] ?? 0);
-    $date = $_POST['data_peso'] ?? date('Y-m-d');
+    $animal = $hasSelectedAnimal ? get_animal($id) : null;
+    $weight = is_numeric($weightInput) ? (float) $weightInput : 0;
 
-    if ($animal && $weight > 0) {
+    if (!$animal) {
+        $message = 'O animal selecionado não foi encontrado. Selecione-o novamente.';
+    } elseif ($weight <= 0 || $weight > 9999.99) {
+        $message = 'Informe um peso numérico maior que zero (até 9.999,99 kg).';
+    } elseif (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+        $message = 'Informe uma data válida para o registro.';
+    } else {
         $statement = mysqli_prepare(
             $conexao,
             'INSERT INTO peso (id_animal, peso_kg, data_peso) VALUES (?, ?, ?)'
@@ -22,8 +36,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $message = 'Falha ao salvar o peso: ' . mysqli_stmt_error($statement);
-    } else {
-        $message = 'Selecione um animal e informe um peso válido.';
     }
 }
 
@@ -45,7 +57,7 @@ $animals = mysqli_query($conexao, 'SELECT id_animal, nome FROM animal ORDER BY n
                 <?php while ($animalOption = mysqli_fetch_assoc($animals)) : ?>
                     <option
                         value="<?= (int) $animalOption['id_animal'] ?>"
-                        <?= $id === (int) $animalOption['id_animal'] ? 'selected' : '' ?>
+                        <?= $hasSelectedAnimal && $id === (int) $animalOption['id_animal'] ? 'selected' : '' ?>
                     ><?= h($animalOption['nome']) ?></option>
                 <?php endwhile; ?>
             </select>
@@ -53,12 +65,22 @@ $animals = mysqli_query($conexao, 'SELECT id_animal, nome FROM animal ORDER BY n
 
         <div class="mb-3">
             <label class="form-label" for="peso_kg">Peso (kg)</label>
-            <input class="form-control" id="peso_kg" type="number" min="0.01" step="0.01" name="peso_kg" required>
+            <input
+                class="form-control"
+                id="peso_kg"
+                type="number"
+                min="0.01"
+                max="9999.99"
+                step="0.01"
+                name="peso_kg"
+                value="<?= h($weightInput) ?>"
+                required
+            >
         </div>
 
         <div class="mb-3">
             <label class="form-label" for="data_peso">Data</label>
-            <input class="form-control" id="data_peso" type="date" name="data_peso" value="<?= h(date('Y-m-d')) ?>" required>
+            <input class="form-control" id="data_peso" type="date" name="data_peso" value="<?= h($date) ?>" required>
         </div>
 
         <button class="btn btn-success" type="submit">Salvar peso</button>
