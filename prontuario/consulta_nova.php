@@ -1,6 +1,11 @@
 <?php
 require_once __DIR__ . '/functions.php';
 
+if (!in_array('veterinario', $_SESSION['roles'] ?? array(), true)) {
+    http_response_code(403);
+    exit('Apenas usuários com perfil de veterinário podem registrar consultas.');
+}
+
 $id = (int) ($_GET['id_animal'] ?? $_POST['id_animal'] ?? 0);
 $animal = get_animal($id);
 
@@ -36,6 +41,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($location === '') {
         $error = 'Informe o local do atendimento.';
     } else {
+        $consultationDate = DateTime::createFromFormat('Y-m-d\TH:i', $date);
+
+        if (!$consultationDate || $consultationDate->format('Y-m-d\TH:i') !== $date) {
+            $error = 'Informe uma data e horário válidos.';
+        }
+    }
+
+    if ($error === '') {
+        $dateForDatabase = $consultationDate->format('Y-m-d H:i:s');
         $statement = mysqli_prepare(
             $conexao,
             'INSERT INTO consulta
@@ -48,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'iissss',
             $id,
             $selectedVeterinarianId,
-            $date,
+            $dateForDatabase,
             $diagnosis,
             $procedure,
             $location
@@ -82,7 +96,7 @@ include __DIR__ . '/header.php';
         <input type="hidden" name="id_animal" value="<?= $id ?>">
 
         <div class="mb-3">
-            <label class="form-label" for="id_veterinario">Veterinário responsável *</label>
+            <label class="form-label" for="id_veterinario">Veterinário que realizou a consulta *</label>
             <select
                 class="form-select"
                 id="id_veterinario"
