@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../includes/autenticacao.php';
+exigir_login();
 require_once __DIR__ . '/../includes/conexao.php';
 require_once __DIR__ . '/../includes/funcoes.php';
 
@@ -66,9 +68,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($aplicacaoid > 0) {
             $stmt = mysqli_prepare(
                 $conexao,
-                'SELECT id, pago, pagamento_id, valor, animal_id, vacina_id, dose
-                   FROM vacinas_aplicadas
-                  WHERE id = ?'
+                'SELECT va.id, va.pago, va.pagamento_id, va.valor, va.animal_id, va.vacina_id, va.dose,
+                        an.Nome AS animal_nome, v.TipoVacina AS tipo_vacina
+                   FROM vacinas_aplicadas va
+                   LEFT JOIN animais an ON an.Animalid = va.animal_id
+                   LEFT JOIN vacinas v  ON v.Vacinaid  = va.vacina_id
+                  WHERE va.id = ?'
             );
             mysqli_stmt_bind_param($stmt, 'i', $aplicacaoid);
             mysqli_stmt_execute($stmt);
@@ -95,11 +100,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
                         if (!empty($aplicacaoAtual['pagamento_id'])) {
                             $pagamentoIdAtual = (int) $aplicacaoAtual['pagamento_id'];
-                            $stmt = mysqli_prepare($conexao, 'DELETE FROM pagamentos WHERE Pagamentoid = ?');
+                            $stmt = mysqli_prepare(
+                                $conexao,
+                                "UPDATE pagamentos
+                                    SET status = 'anulado',
+                                        motivo_anulacao = 'Desmarcado no módulo de vacinas',
+                                        anulado_em = NOW()
+                                  WHERE id = ? AND status = 'pago'"
+                            );
                             mysqli_stmt_bind_param($stmt, 'i', $pagamentoIdAtual);
 
                             if (!mysqli_stmt_execute($stmt)) {
-                                throw new Exception('Erro ao remover o pagamento: ' . mysqli_error($conexao));
+                                throw new Exception('Erro ao anular o pagamento: ' . mysqli_error($conexao));
                             }
                             mysqli_stmt_close($stmt);
                         }
@@ -128,12 +140,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
                         $dataPagamento = date('Y-m-d');
                         $animalid = (int) $aplicacaoAtual['animal_id'];
+                        $descricao = mb_substr(
+                            'Vacina ' . ($aplicacaoAtual['tipo_vacina'] ?: 'Aplicação')
+                            . ' - ' . ($aplicacaoAtual['animal_nome'] ?: 'Animal #' . $animalid),
+                            0,
+                            150
+                        );
 
                         $stmt = mysqli_prepare(
                             $conexao,
-                            'INSERT INTO pagamentos (Valor, DataPagamento, Animalid) VALUES (?, ?, ?)'
+                            "INSERT INTO pagamentos (descricao, categoria, valor, data_pagamento, animal_id, status)
+                             VALUES (?, 'Vacina', ?, ?, ?, 'pago')"
                         );
-                        mysqli_stmt_bind_param($stmt, 'dsi', $valor, $dataPagamento, $animalid);
+                        mysqli_stmt_bind_param($stmt, 'sdsi', $descricao, $valor, $dataPagamento, $animalid);
 
                         if (!mysqli_stmt_execute($stmt)) {
                             throw new Exception('Erro ao registrar o pagamento: ' . mysqli_error($conexao));
@@ -212,12 +231,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $erro = 'As observações devem ter no máximo 500 caracteres.';
     } else {
         // Confere se o animal existe
-        $stmt = mysqli_prepare($conexao, 'SELECT Animalid FROM animais WHERE Animalid = ?');
+        $stmt = mysqli_prepare($conexao, 'SELECT Animalid, Nome FROM animais WHERE Animalid = ?');
         mysqli_stmt_bind_param($stmt, 'i', $animalid);
         mysqli_stmt_execute($stmt);
-        mysqli_stmt_store_result($stmt);
-        $animalExiste = mysqli_stmt_num_rows($stmt) === 1;
+        $resultadoAnimal = mysqli_stmt_get_result($stmt);
+        $animalDados = $resultadoAnimal ? mysqli_fetch_assoc($resultadoAnimal) : null;
         mysqli_stmt_close($stmt);
+        $animalExiste = (bool) $animalDados;
+        $animalNome = $animalDados ? $animalDados['Nome'] : ('Animal #' . $animalid);
 
         if (!$animalExiste) {
             $erro = 'Selecione um animal válido.';
@@ -300,12 +321,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     // Se já foi marcada como paga, registra no financeiro
                     if ($pago === 1) {
                         $dataPagamento = date('Y-m-d');
+                        $descricao = mb_substr('Vacina ' . $vacina['TipoVacina'] . ' - ' . $animalNome, 0, 150);
 
                         $stmt = mysqli_prepare(
                             $conexao,
-                            'INSERT INTO pagamentos (Valor, DataPagamento, Animalid) VALUES (?, ?, ?)'
+                            "INSERT INTO pagamentos (descricao, categoria, valor, data_pagamento, animal_id, status)
+                             VALUES (?, 'Vacina', ?, ?, ?, 'pago')"
                         );
-                        mysqli_stmt_bind_param($stmt, 'dsi', $valorAplicacao, $dataPagamento, $animalid);
+                        mysqli_stmt_bind_param($stmt, 'sdsi', $descricao, $valorAplicacao, $dataPagamento, $animalid);
 
                         if (!mysqli_stmt_execute($stmt)) {
                             throw new Exception('Erro ao registrar o pagamento: ' . mysqli_error($conexao));

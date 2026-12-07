@@ -94,17 +94,26 @@ CREATE TABLE IF NOT EXISTS vacinas (
 ALTER TABLE vacinas
     ADD COLUMN IF NOT EXISTS Valor DECIMAL(10,2) NOT NULL DEFAULT 0.00 AFTER QuantidadeLote;
 
--- Pagamentos do módulo Financeiro (vinculados às aplicações pagas).
+-- Pagamentos unificados do módulo Financeiro (vinculados às aplicações pagas).
 CREATE TABLE IF NOT EXISTS pagamentos (
-    Pagamentoid   INT NOT NULL AUTO_INCREMENT,
-    Valor         DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-    DataPagamento DATE NOT NULL,
-    Animalid      INT NOT NULL,
-    PRIMARY KEY (Pagamentoid),
-    KEY idx_pag_animal (Animalid),
+    id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    descricao       VARCHAR(150) NOT NULL DEFAULT '',
+    categoria       VARCHAR(60)  NOT NULL DEFAULT 'Geral',
+    valor           DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    data_pagamento  DATE NOT NULL,
+    animal_id       INT NULL,
+    status          ENUM('pago', 'anulado') NOT NULL DEFAULT 'pago',
+    motivo_anulacao VARCHAR(255) NULL,
+    anulado_em      DATETIME NULL,
+    criado_em       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    INDEX idx_pagamentos_data (data_pagamento),
+    INDEX idx_pagamentos_categoria (categoria),
+    INDEX idx_pagamentos_status (status),
+    INDEX idx_pagamentos_animal (animal_id),
     CONSTRAINT fk_pag_animal
-        FOREIGN KEY (Animalid) REFERENCES animais (Animalid)
-        ON DELETE CASCADE
+        FOREIGN KEY (animal_id) REFERENCES animais (Animalid)
+        ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Se as tabelas já existiam sem estas colunas, adiciona agora.
@@ -153,7 +162,7 @@ CREATE TABLE IF NOT EXISTS vacinas_aplicadas (
     observacoes       TEXT         NULL,
     pago              TINYINT(1)   NOT NULL DEFAULT 0,
     valor             DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-    pagamento_id      INT NULL,
+    pagamento_id      INT UNSIGNED NULL,
     status            ENUM('ativa','cancelada') NOT NULL DEFAULT 'ativa',
     criado_em         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
@@ -167,7 +176,7 @@ CREATE TABLE IF NOT EXISTS vacinas_aplicadas (
         FOREIGN KEY (vacina_id) REFERENCES vacinas (Vacinaid)
         ON DELETE RESTRICT,
     CONSTRAINT fk_va_pagamento
-        FOREIGN KEY (pagamento_id) REFERENCES pagamentos (Pagamentoid)
+        FOREIGN KEY (pagamento_id) REFERENCES pagamentos (id)
         ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -347,7 +356,7 @@ ALTER TABLE vacinas_aplicadas
     ADD COLUMN IF NOT EXISTS peso         DECIMAL(5,2) NULL AFTER triagem,
     ADD COLUMN IF NOT EXISTS pago         TINYINT(1) NOT NULL DEFAULT 0 AFTER observacoes,
     ADD COLUMN IF NOT EXISTS valor        DECIMAL(10,2) NOT NULL DEFAULT 0.00 AFTER pago,
-    ADD COLUMN IF NOT EXISTS pagamento_id INT NULL AFTER valor;
+    ADD COLUMN IF NOT EXISTS pagamento_id INT UNSIGNED NULL AFTER valor;
 
 SET @tem_idx_va_pag := (
     SELECT COUNT(*)
@@ -375,7 +384,7 @@ SET @tem_fk_va_pag := (
 SET @sql_fk_va_pag := IF(
     @tem_fk_va_pag = 0,
     'ALTER TABLE vacinas_aplicadas ADD CONSTRAINT fk_va_pagamento
-        FOREIGN KEY (pagamento_id) REFERENCES pagamentos (Pagamentoid)
+        FOREIGN KEY (pagamento_id) REFERENCES pagamentos (id)
         ON DELETE SET NULL',
     'SELECT 1'
 );

@@ -31,11 +31,21 @@ CREATE TABLE IF NOT EXISTS animais(
 );
 
 CREATE TABLE IF NOT EXISTS pagamentos(
-    Pagamentoid int AUTO_INCREMENT NOT NULL PRIMARY KEY,
-    Valor decimal(10,2) NOT NULL DEFAULT 0.00,
-    DataPagamento date NOT NULL,
-    Animalid int NOT NULL,
-    FOREIGN KEY (Animalid) REFERENCES animais(Animalid)
+    id int unsigned AUTO_INCREMENT NOT NULL PRIMARY KEY,
+    descricao varchar(150) NOT NULL DEFAULT '',
+    categoria varchar(60) NOT NULL DEFAULT 'Geral',
+    valor decimal(10,2) NOT NULL DEFAULT 0.00,
+    data_pagamento date NOT NULL,
+    animal_id int NULL,
+    status enum('pago', 'anulado') NOT NULL DEFAULT 'pago',
+    motivo_anulacao varchar(255) NULL,
+    anulado_em datetime NULL,
+    criado_em timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_pagamentos_data (data_pagamento),
+    INDEX idx_pagamentos_categoria (categoria),
+    INDEX idx_pagamentos_status (status),
+    INDEX idx_pagamentos_animal (animal_id),
+    FOREIGN KEY (animal_id) REFERENCES animais(Animalid) ON DELETE SET NULL
 );
 
 -- A tabela unificada vacinas_aplicadas, tutores, notificacoes,

@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../../includes/autenticacao.php';
+exigir_login();
 $base = '../../';
 include __DIR__ . '/../../includes/cabecalho.php';
 include __DIR__ . '/../../includes/conexao.php';
@@ -80,11 +82,11 @@ $sql = 'SELECT va.id AS Aplicacaoid,
                va.pagamento_id AS Pagamentoid,
                an.Nome AS Animal,
                an.Especie,
-               pg.DataPagamento
+               pg.data_pagamento AS DataPagamento
           FROM vacinas_aplicadas va
           JOIN vacinas v ON v.Vacinaid = va.vacina_id
           LEFT JOIN animais an ON an.Animalid = va.animal_id
-          LEFT JOIN pagamentos pg ON pg.Pagamentoid = va.pagamento_id
+          LEFT JOIN pagamentos pg ON pg.id = va.pagamento_id AND pg.status = \'pago\'
          WHERE ' . implode(' AND ', $condicoes) . '
          ORDER BY va.data_aplicacao DESC, va.id DESC';
 
