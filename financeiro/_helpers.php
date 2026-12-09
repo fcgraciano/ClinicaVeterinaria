@@ -98,22 +98,27 @@ function fin_esquema(mysqli $conexao): array
  */
 function fin_detectar_vacinas(mysqli $conexao): ?array
 {
-    if (fin_tabela_existe($conexao, 'vacinas_aplicadas') && fin_coluna_existe($conexao, 'vacinas_aplicadas', 'pago')) {
-        return [
-            'esquema' => 'padrao',
-            'tabela'  => 'vacinas_aplicadas',
-        ];
+    $temPadrao = fin_tabela_existe($conexao, 'vacinas_aplicadas') && fin_coluna_existe($conexao, 'vacinas_aplicadas', 'pago');
+    $temLegado = fin_tabela_existe($conexao, 'vacinas_aplicacadas') && fin_coluna_existe($conexao, 'vacinas_aplicacadas', 'Pago');
+
+    if ($temPadrao) {
+        $res = mysqli_query($conexao, "SELECT 1 FROM vacinas_aplicadas WHERE pago = 0 AND status = 'ativa' LIMIT 1");
+        if ($res && mysqli_num_rows($res) > 0) {
+            return ['esquema' => 'padrao', 'tabela' => 'vacinas_aplicadas'];
+        }
     }
 
-    if (fin_tabela_existe($conexao, 'vacinas_aplicacadas') && fin_coluna_existe($conexao, 'vacinas_aplicacadas', 'Pago')) {
-        return [
-            'esquema' => 'legado',
-            'tabela'  => 'vacinas_aplicacadas',
-        ];
+    if ($temLegado) {
+        return ['esquema' => 'legado', 'tabela' => 'vacinas_aplicacadas'];
+    }
+
+    if ($temPadrao) {
+        return ['esquema' => 'padrao', 'tabela' => 'vacinas_aplicadas'];
     }
 
     return null;
 }
+
 
 /**
  * Lista formas de pagamento aceitas no caixa.

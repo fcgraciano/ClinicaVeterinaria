@@ -54,13 +54,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 try {
                     if ((int) $aplicacaoAtual['Pago'] === 1) {
-                        // Desmarca como pago e remove o lançamento do financeiro
+                        // Desmarca como pago e anula o lançamento no financeiro
                         if (!empty($aplicacaoAtual['Pagamentoid'])) {
-                            $stmt = mysqli_prepare($conexao, 'DELETE FROM pagamentos WHERE Pagamentoid = ?');
+                            $stmt = mysqli_prepare($conexao, "UPDATE pagamentos SET status = 'anulado' WHERE id = ?");
                             mysqli_stmt_bind_param($stmt, 'i', $aplicacaoAtual['Pagamentoid']);
 
                             if (!mysqli_stmt_execute($stmt)) {
-                                throw new Exception('Erro ao remover o pagamento: ' . mysqli_error($conexao));
+                                throw new Exception('Erro ao anular o pagamento: ' . mysqli_error($conexao));
                             }
                         }
 
@@ -100,12 +100,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         $dataPagamento = date('Y-m-d');
                         $animalid = (int) $aplicacaoAtual['Animalid'];
+                        $descricaoVac = mb_substr('Vacina ' . $aplicacaoAtual['TipoVacina'] . ' - Animal #' . $animalid, 0, 150);
 
                         $stmt = mysqli_prepare(
                             $conexao,
-                            'INSERT INTO pagamentos (Valor, DataPagamento, Animalid) VALUES (?, ?, ?)'
+                            "INSERT INTO pagamentos (descricao, categoria, forma_pagamento, valor_bruto, desconto, valor, data_pagamento, status, animal_id, origem, referencia_id)
+                             VALUES (?, 'Vacina', 'Pix', ?, 0.00, ?, ?, 'pago', ?, 'vacina', ?)"
                         );
-                        mysqli_stmt_bind_param($stmt, 'dsi', $valor, $dataPagamento, $animalid);
+                        mysqli_stmt_bind_param($stmt, 'sddsii', $descricaoVac, $valor, $valor, $dataPagamento, $animalid, $aplicacaoid);
 
                         if (!mysqli_stmt_execute($stmt)) {
                             throw new Exception('Erro ao registrar o pagamento: ' . mysqli_error($conexao));
@@ -244,12 +246,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     // Se já foi marcada como paga, registra no financeiro
                     if ($pago === 1) {
                         $dataPagamento = date('Y-m-d');
+                        $descricaoVac = mb_substr('Vacina ' . $tipo . ' - Animal #' . $animalid, 0, 150);
 
                         $stmt = mysqli_prepare(
                             $conexao,
-                            'INSERT INTO pagamentos (Valor, DataPagamento, Animalid) VALUES (?, ?, ?)'
+                            "INSERT INTO pagamentos (descricao, categoria, forma_pagamento, valor_bruto, desconto, valor, data_pagamento, status, animal_id, origem, referencia_id)
+                             VALUES (?, 'Vacina', 'Pix', ?, 0.00, ?, ?, 'pago', ?, 'vacina', ?)"
                         );
-                        mysqli_stmt_bind_param($stmt, 'dsi', $valorAplicacao, $dataPagamento, $animalid);
+                        mysqli_stmt_bind_param($stmt, 'sddsii', $descricaoVac, $valorAplicacao, $valorAplicacao, $dataPagamento, $animalid, $aplicacaoid);
 
                         if (!mysqli_stmt_execute($stmt)) {
                             throw new Exception('Erro ao registrar o pagamento: ' . mysqli_error($conexao));
@@ -400,6 +404,7 @@ if ($buscaAtiva) {
 
 $totalResultados = count($aplicacoes) + count($animaisSemAplicacao);
 ?>
+
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
     <div>
