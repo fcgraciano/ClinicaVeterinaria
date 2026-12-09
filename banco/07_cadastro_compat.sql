@@ -43,9 +43,7 @@ ALTER TABLE animais
     ADD COLUMN IF NOT EXISTS ativo TINYINT(1) NOT NULL DEFAULT 1,
     ADD COLUMN IF NOT EXISTS castrado VARCHAR(20) NULL,
     ADD COLUMN IF NOT EXISTS data_obito DATE NULL,
-    ADD COLUMN IF NOT EXISTS data_cadastro TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    -- O cadastro usa "id"; vacinas/prontuario usam "Animalid".
-    ADD COLUMN IF NOT EXISTS id INT AS (Animalid) STORED;
+    ADD COLUMN IF NOT EXISTS data_cadastro TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
 
 -- O formulario de cadastro nao exige altura, data de nascimento, peso,
 -- raca nem cor; deixa esses campos opcionais sem afetar o modulo de vacinas.
@@ -55,3 +53,25 @@ ALTER TABLE animais
     MODIFY COLUMN Peso DECIMAL(6,2) NULL,
     MODIFY COLUMN Altura DECIMAL(5,2) NULL,
     MODIFY COLUMN Cor VARCHAR(100) NULL;
+
+-- O cadastro usa a coluna "id" e nomes de colunas em minusculo, enquanto
+-- vacinas/prontuario usam "Animalid" e os nomes originais. Esta view faz a
+-- ponte sem alterar a tabela animais.
+CREATE OR REPLACE VIEW animais_cadastro AS
+SELECT
+    Animalid       AS id,
+    Nome           AS nome,
+    Especie        AS especie,
+    Raca           AS raca,
+    Sexo           AS sexo,
+    DataNascimento AS data_nascimento,
+    Peso           AS peso,
+    Altura         AS altura,
+    Cor            AS cor,
+    Observacoes    AS observacoes,
+    tutor_id       AS tutor_id,
+    ativo          AS ativo,
+    castrado       AS castrado,
+    data_obito     AS data_obito,
+    data_cadastro  AS data_cadastro
+FROM animais;

@@ -157,7 +157,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                 // Verificar se o animal existe e está ativo
                 $sqlVerificar = "SELECT id, peso
-                                 FROM animais
+                                 FROM animais_cadastro
                                  WHERE id = ?
                                  AND ativo = 1
                                  AND data_obito IS NULL";
@@ -198,7 +198,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                         : null;
 
                     // Atualizar somente o animal selecionado
-                    $sqlEditar = "UPDATE animais SET
+                    $sqlEditar = "UPDATE animais_cadastro SET
                                     peso = COALESCE(?, peso),
                                     raca = ?,
                                     cor = ?,
@@ -282,7 +282,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             try {
 
                 // Registrar falecimento sem apagar o histórico
-                $sqlObito = "UPDATE animais SET
+                $sqlObito = "UPDATE animais_cadastro SET
                                 ativo = 0,
                                 data_obito = ?
                              WHERE id = ?
@@ -368,30 +368,30 @@ if (!in_array($filtro, $filtrosValidos, true)) {
 
 // Buscar animais e tutores
 $sql = "SELECT
-            animais.*,
+            animais_cadastro.*,
             tutores.nome AS nome_tutor,
             tutores.cpf AS cpf_tutor,
             tutores.telefone AS telefone_tutor,
             tutores.email AS email_tutor
-        FROM animais
+        FROM animais_cadastro
         INNER JOIN tutores
-            ON animais.tutor_id = tutores.id
+            ON animais_cadastro.tutor_id = tutores.id
         WHERE 1 = 1";
 
 // Filtrar status
 if ($filtro == "ativos") {
 
-    $sql .= " AND animais.ativo = 1
-              AND animais.data_obito IS NULL";
+    $sql .= " AND animais_cadastro.ativo = 1
+              AND animais_cadastro.data_obito IS NULL";
 
 } elseif ($filtro == "inativos") {
 
-    $sql .= " AND animais.ativo = 0
-              AND animais.data_obito IS NULL";
+    $sql .= " AND animais_cadastro.ativo = 0
+              AND animais_cadastro.data_obito IS NULL";
 
 } elseif ($filtro == "falecidos") {
 
-    $sql .= " AND animais.data_obito IS NOT NULL";
+    $sql .= " AND animais_cadastro.data_obito IS NOT NULL";
 
 }
 
@@ -399,19 +399,19 @@ if ($filtro == "ativos") {
 if ($pesquisa != "") {
 
     $sql .= " AND (
-                animais.nome LIKE ?
+                animais_cadastro.nome LIKE ?
                 OR tutores.nome LIKE ?
                 OR REPLACE(
                     REPLACE(tutores.cpf, '.', ''),
                     '-', ''
                 ) LIKE ?
-                OR animais.especie LIKE ?
-                OR CAST(animais.id AS CHAR) = ?
+                OR animais_cadastro.especie LIKE ?
+                OR CAST(animais_cadastro.id AS CHAR) = ?
               )";
 
 }
 
-$sql .= " ORDER BY animais.nome ASC, animais.id ASC";
+$sql .= " ORDER BY animais_cadastro.nome ASC, animais_cadastro.id ASC";
 
 $stmt = mysqli_prepare($conexao, $sql);
 
@@ -473,7 +473,7 @@ $sqlContadores = "SELECT
                         data_obito IS NOT NULL
                     ), 0) AS falecidos
 
-                  FROM animais";
+                  FROM animais_cadastro";
 
 $resultadoContadores = mysqli_query(
     $conexao,
