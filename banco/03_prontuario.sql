@@ -231,6 +231,21 @@ ALTER TABLE `veterinario`
 --
 
 --
+-- IDs gerados ao inserir registros pelo prontuário
+--
+ALTER TABLE `alergia`
+  MODIFY `id_alergia` int(11) NOT NULL AUTO_INCREMENT;
+
+ALTER TABLE `consulta`
+  MODIFY `id_consulta` int(11) NOT NULL AUTO_INCREMENT;
+
+ALTER TABLE `peso`
+  MODIFY `id_peso` int(11) NOT NULL AUTO_INCREMENT;
+
+ALTER TABLE `vacinacao`
+  MODIFY `id_vacinacao` int(11) NOT NULL AUTO_INCREMENT;
+
+--
 -- Restrições para tabelas `animal_alergia`
 --
 ALTER TABLE `animal_alergia`

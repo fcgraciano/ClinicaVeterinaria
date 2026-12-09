@@ -1,6 +1,11 @@
 <?php
 require_once __DIR__ . '/functions.php';
 
+if (!in_array('veterinario', $_SESSION['roles'] ?? array(), true)) {
+    http_response_code(403);
+    exit('Apenas usuários com perfil de veterinário podem registrar consultas.');
+}
+
 $id = (int) ($_GET['id_animal'] ?? $_POST['id_animal'] ?? 0);
 $animal = get_animal($id);
 
@@ -9,20 +14,42 @@ if (!$animal) {
     exit('Animal não encontrado.');
 }
 
+$veterinarians = array();
+$veterinarianResult = mysqli_query(
+    $conexao,
+    'SELECT id_veterinario, nome FROM veterinario ORDER BY nome'
+);
+
+if ($veterinarianResult) {
+    while ($veterinarian = mysqli_fetch_assoc($veterinarianResult)) {
+        $veterinarians[(int) $veterinarian['id_veterinario']] = $veterinarian['nome'];
+    }
+}
+
 $error = '';
+$selectedVeterinarianId = (int) ($_POST['id_veterinario'] ?? 0);
+$date = $_POST['data_consulta'] ?? date('Y-m-d\TH:i');
+$location = trim($_POST['local_atendimento'] ?? 'Clínica');
+$diagnosis = trim($_POST['diagnostico'] ?? '');
+$procedure = trim($_POST['procedimento'] ?? '');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $veterinarianId = (int) ($_SESSION['veterinario_id'] ?? $_SESSION['usuario_id'] ?? 0);
-    $date = $_POST['data_consulta'] ?? '';
-    $diagnosis = trim($_POST['diagnostico'] ?? '');
-    $procedure = trim($_POST['procedimento'] ?? '');
-    $location = trim($_POST['local_atendimento'] ?? 'Clínica');
-
-    if ($veterinarianId <= 0) {
-        $error = 'Não foi possível identificar o veterinário logado.';
+    if (!isset($veterinarians[$selectedVeterinarianId])) {
+        $error = 'Selecione um veterinário cadastrado.';
     } elseif ($date === '') {
         $error = 'Informe a data e o horário.';
+    } elseif ($location === '') {
+        $error = 'Informe o local do atendimento.';
     } else {
+        $consultationDate = DateTime::createFromFormat('Y-m-d\TH:i', $date);
+
+        if (!$consultationDate || $consultationDate->format('Y-m-d\TH:i') !== $date) {
+            $error = 'Informe uma data e horário válidos.';
+        }
+    }
+
+    if ($error === '') {
+        $dateForDatabase = $consultationDate->format('Y-m-d H:i:s');
         $statement = mysqli_prepare(
             $conexao,
             'INSERT INTO consulta
@@ -34,8 +61,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $statement,
             'iissss',
             $id,
-            $veterinarianId,
-            $date,
+            $selectedVeterinarianId,
+            $dateForDatabase,
             $diagnosis,
             $procedure,
             $location
@@ -58,9 +85,34 @@ include __DIR__ . '/header.php';
     <div class="alert alert-danger"><?= h($error) ?></div>
 <?php endif; ?>
 
+<?php if (count($veterinarians) === 0) : ?>
+    <div class="alert alert-warning">
+        Não há veterinários cadastrados. Cadastre um veterinário antes de registrar a consulta.
+    </div>
+<?php endif; ?>
+
 <form method="post" class="card">
     <div class="card-body">
         <input type="hidden" name="id_animal" value="<?= $id ?>">
+
+        <div class="mb-3">
+            <label class="form-label" for="id_veterinario">Veterinário que realizou a consulta *</label>
+            <select
+                class="form-select"
+                id="id_veterinario"
+                name="id_veterinario"
+                required
+                <?= count($veterinarians) === 0 ? 'disabled' : '' ?>
+            >
+                <option value="">Selecione o veterinário</option>
+                <?php foreach ($veterinarians as $veterinarianId => $veterinarianName) : ?>
+                    <option
+                        value="<?= $veterinarianId ?>"
+                        <?= $selectedVeterinarianId === $veterinarianId ? 'selected' : '' ?>
+                    ><?= h($veterinarianName) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
 
         <div class="mb-3">
             <label class="form-label" for="data_consulta">Data e hora *</label>
@@ -70,17 +122,17 @@ include __DIR__ . '/header.php';
                 type="datetime-local"
                 name="data_consulta"
                 required
-                value="<?= h($_POST['data_consulta'] ?? date('Y-m-d\TH:i')) ?>"
+                value="<?= h($date) ?>"
             >
         </div>
 
         <div class="mb-3">
-            <label class="form-label" for="local_atendimento">Local do atendimento</label>
+            <label class="form-label" for="local_atendimento">Local do atendimento *</label>
             <input
                 class="form-control"
                 id="local_atendimento"
                 name="local_atendimento"
-                value="<?= h($_POST['local_atendimento'] ?? 'Clínica') ?>"
+                value="<?= h($location) ?>"
                 required
                 placeholder="Clínica, domicílio..."
             >
@@ -88,15 +140,17 @@ include __DIR__ . '/header.php';
 
         <div class="mb-3">
             <label class="form-label" for="diagnostico">Diagnóstico</label>
-            <textarea class="form-control" id="diagnostico" name="diagnostico" rows="4"><?= h($_POST['diagnostico'] ?? '') ?></textarea>
+            <textarea class="form-control" id="diagnostico" name="diagnostico" rows="4"><?= h($diagnosis) ?></textarea>
         </div>
 
         <div class="mb-3">
             <label class="form-label" for="procedimento">Procedimento realizado</label>
-            <textarea class="form-control" id="procedimento" name="procedimento" rows="3"><?= h($_POST['procedimento'] ?? '') ?></textarea>
+            <textarea class="form-control" id="procedimento" name="procedimento" rows="3"><?= h($procedure) ?></textarea>
         </div>
 
-        <button class="btn btn-success" type="submit">Salvar consulta</button>
+        <button class="btn btn-success" type="submit" <?= count($veterinarians) === 0 ? 'disabled' : '' ?>>
+            Salvar consulta
+        </button>
         <a class="btn btn-secondary" href="animal.php?id=<?= $id ?>">Cancelar</a>
     </div>
 </form>
