@@ -2,7 +2,7 @@
 <?php
 
 $host = "localhost";
-$banco = "patas_cia";
+$banco = "patas_db";
 $usuario = "root";
 $senha = "";
 

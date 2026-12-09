@@ -3,7 +3,6 @@
 
 require_once "conexaoBD.php";
 
-require_once "../proteger_financeiro.php";
 
 
 $nome = "Administrador";
