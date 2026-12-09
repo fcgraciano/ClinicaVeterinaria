@@ -59,9 +59,12 @@ include __DIR__ . '/header.php';
                 </p>
             </div>
             <div class="col-md-4 text-md-end">
+                <?php if (in_array('veterinario', $_SESSION['roles'] ?? array(), true)) : ?>
                 <a class="btn btn-success mb-2" href="consulta_nova.php?id_animal=<?= $id ?>">Nova consulta</a>
+                <?php endif; ?>
                 <a class="btn btn-outline-primary mb-2" href="peso.php?id_animal=<?= $id ?>">Registrar peso</a>
                 <a class="btn btn-outline-primary mb-2" href="vacina.php?id_animal=<?= $id ?>">Registrar vacina</a>
+                <a class="btn btn-outline-primary mb-2" href="alergia.php?id_animal=<?= $id ?>">Registrar alergia</a>
             </div>
         </div>
     </div>
