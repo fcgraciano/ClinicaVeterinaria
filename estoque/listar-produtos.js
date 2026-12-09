@@ -50,7 +50,12 @@ async function carregarProdutos() {
             editar.href = 'editar-produto.php?id=' + encodeURIComponent(produto.id);
             editar.textContent = 'Editar';
             editar.setAttribute('aria-label', 'Editar ' + produto.nome);
-            linha.insertCell().append(editar);
+            const detalhes = document.createElement('a');
+            detalhes.href = 'lotes-do-produto.php?produto_id=' + encodeURIComponent(produto.id);
+            detalhes.textContent = 'Detalhes';
+            detalhes.setAttribute('aria-label', 'Detalhes de ' + produto.nome);
+            editar.classList.add('ms-3');
+            linha.insertCell().append(detalhes, editar);
             linhas.append(linha);
         }
         corpoTabela.append(linhas);

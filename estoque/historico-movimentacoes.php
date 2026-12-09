@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../includes/autenticacao.php';
+exigir_role(array('estoque'));
 require __DIR__ . '/lotes-fefo.php';
 
 $filtros = ['produto_id' => null, 'lote_id' => null];
@@ -92,7 +94,7 @@ include __DIR__ . '/../includes/cabecalho.php';
 
 <h1 class="mb-3">Histórico de movimentações</h1>
 
-<form method="get" action="historico-movimentacoes.php" class="row g-3 align-items-end mb-4">
+<form method="get" action="historico-movimentacoes.php" class="row g-3 align-items-end justify-content-center mb-4">
     <div class="col-md-4">
         <label class="form-label" for="produto_id">Produto</label>
         <select class="form-select" id="produto_id" name="produto_id">

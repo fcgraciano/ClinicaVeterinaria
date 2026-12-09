@@ -13,9 +13,9 @@ try {
 }
 ?>
 
-<section class="card mb-3" aria-labelledby="titulo-reposicao">
+<section class="card" aria-labelledby="titulo-reposicao">
     <div class="card-body">
-        <h2 class="h5" id="titulo-reposicao">Estoque mínimo</h2>
+        <h2 class="h5" id="titulo-reposicao"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Estoque mínimo</h2>
         <?php if ($falhaReposicao): ?>
             <div class="alert alert-danger mb-0" role="alert">Não foi possível consultar os itens para reposição.</div>
         <?php elseif (!$itensReposicao): ?>
@@ -34,7 +34,7 @@ try {
                     <?php endforeach; ?>
                 </ul>
             </div>
-            <a class="btn btn-outline-primary" href="alerta-estoque-minimo.php">Ver itens para reposição</a>
+            <a class="btn btn-sistema" href="alerta-estoque-minimo.php">Ver itens para reposição</a>
         <?php endif; ?>
     </div>
 </section>

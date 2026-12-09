@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../includes/autenticacao.php';
+exigir_role(array('estoque'));
 require_once __DIR__ . '/consulta-estoque-minimo.php';
 
 $produtos = [];

@@ -2,6 +2,8 @@
 function consultarLotesDoProduto(mysqli $conexao, string $produtoId, string $hoje): ?array
 {
     $consulta = mysqli_prepare($conexao, "
+        SELECT detalhes.*, SUM(saldo) OVER (PARTITION BY produto_id) AS saldo_total
+        FROM (
         SELECT p.id AS produto_id, p.nome AS produto, c.nome AS categoria, p.codigo_barras, p.estoque_minimo,
                l.id AS lote_id, l.numero_lote, l.data_validade, f.nome AS fornecedor,
                CASE
@@ -21,7 +23,8 @@ function consultarLotesDoProduto(mysqli $conexao, string $produtoId, string $hoj
         WHERE p.id = ?
         GROUP BY p.id, p.nome, c.nome, p.codigo_barras, p.estoque_minimo,
                  l.id, l.numero_lote, l.data_validade, l.status, f.nome
-        ORDER BY l.data_validade IS NULL, l.data_validade, l.id
+        ) AS detalhes
+        ORDER BY data_validade IS NULL, data_validade, lote_id
     ");
 
     try {
@@ -37,6 +40,7 @@ function consultarLotesDoProduto(mysqli $conexao, string $produtoId, string $hoj
                     'categoria' => $linha['categoria'],
                     'codigo_barras' => $linha['codigo_barras'],
                     'estoque_minimo' => $linha['estoque_minimo'],
+                    'saldo_total' => $linha['saldo_total'],
                 ],
                 'lotes' => [],
             ];

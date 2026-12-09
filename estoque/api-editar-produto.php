@@ -1,4 +1,12 @@
 <?php
+require_once __DIR__ . '/../includes/autenticacao.php';
+if (!usuario_tem_role('estoque')) {
+    header('Content-Type: application/json; charset=UTF-8');
+    http_response_code(usuario_logado() ? 403 : 401);
+    echo json_encode(['erro' => 'Acesso restrito ao estoque.']);
+    exit;
+}
+
 header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: no-store');
 
@@ -25,7 +33,7 @@ if (!idValidoEdicao($id)) {
     responderEdicao(400, ['erro' => 'Informe um produto válido.']);
 }
 
-session_start();
+
 $_SESSION['edicao_produto_token'] ??= bin2hex(random_bytes(32));
 $token = $_SESSION['edicao_produto_token'];
 session_write_close();

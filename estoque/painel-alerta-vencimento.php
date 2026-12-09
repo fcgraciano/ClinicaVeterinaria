@@ -30,9 +30,9 @@ try {
 }
 ?>
 
-<section class="card my-3" aria-labelledby="titulo-alertas-vencimento">
+<section class="card" aria-labelledby="titulo-alertas-vencimento">
     <div class="card-body">
-        <h2 class="h5" id="titulo-alertas-vencimento">Alertas de vencimento</h2>
+        <h2 class="h5" id="titulo-alertas-vencimento"><i class="bi bi-calendar-event" aria-hidden="true"></i> Alertas de vencimento</h2>
         <?php if ($falhaVencimentos): ?>
             <div class="alert alert-danger mb-0" role="alert">Não foi possível consultar a validade dos lotes.</div>
         <?php elseif (!$lotesComAlerta): ?>

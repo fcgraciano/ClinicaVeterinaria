@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../includes/autenticacao.php';
+exigir_role(array('estoque'));
 $intervalos = ['30', '60', '90'];
 $intervalo = $_GET['dias'] ?? '30';
 $lotes = [];
@@ -45,7 +47,7 @@ include __DIR__ . '/../includes/cabecalho.php';
 
 <h1 class="mb-3">Relatório de vencimentos</h1>
 
-<form method="get" action="relatorio-vencimentos.php" class="row g-3 align-items-end mb-4">
+<form method="get" action="relatorio-vencimentos.php" class="row g-3 align-items-end justify-content-center mb-4">
     <div class="col-sm-auto">
         <label class="form-label" for="dias">Intervalo a partir de hoje</label>
         <select class="form-select" id="dias" name="dias">

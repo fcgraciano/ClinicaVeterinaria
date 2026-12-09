@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . '/../includes/autenticacao.php';
+exigir_role(array('estoque'));
 require __DIR__ . '/lotes-fefo.php';
 
 $saldo = $_SESSION['perda_estoque_saldo'] ?? null;
@@ -118,6 +119,7 @@ try {
 include __DIR__ . '/../includes/cabecalho.php';
 ?>
 
+<div class="col-lg-6 mx-auto">
 <h1 class="mb-3">Registrar perda ou descarte</h1>
 
 <?php if ($saldo !== null): ?>
@@ -141,7 +143,7 @@ include __DIR__ . '/../includes/cabecalho.php';
 <?php endif; ?>
 
 <?php if ($lotes): ?>
-    <form method="post" action="registrar-perda-ou-descarte.php" class="card card-body col-lg-6 mb-3">
+    <form method="post" action="registrar-perda-ou-descarte.php" class="card card-body mb-3">
         <input type="hidden" name="token" value="<?= htmlspecialchars($_SESSION['perda_estoque_token']) ?>">
         <div class="mb-3">
             <label class="form-label" for="lote_id">Lote</label>
@@ -184,5 +186,7 @@ include __DIR__ . '/../includes/cabecalho.php';
 <?php endif; ?>
 
 <a class="btn btn-outline-secondary" href="index.php">Voltar ao estoque</a>
+
+</div>
 
 <?php include __DIR__ . '/../includes/rodape.php'; ?>
