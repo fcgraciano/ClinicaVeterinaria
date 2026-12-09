@@ -25,6 +25,11 @@ async function carregarEdicao() {
         for (const nome of ['nome', 'codigo_barras', 'estoque_minimo']) {
             formEdicao.elements[nome].value = dados.produto[nome];
         }
+        formEdicao.elements.unidade_padrao.value = dados.unidade_padrao === 'unidade' ? 'Unidade' : dados.unidade_padrao;
+        seletorFracionamento.value = String(Number(dados.produto.fracionamento_habilitado));
+        campoFatorMl.value = dados.produto.fator_ml ?? '';
+        campoFatorDose.value = dados.produto.fator_dose ?? '';
+        atualizarCamposFracionamento();
         for (const categoria of dados.categorias) {
             formEdicao.elements.categoria_id.add(new Option(categoria.nome, categoria.id));
         }
@@ -54,6 +59,20 @@ async function carregarEdicao() {
         situacaoEdicao.textContent = erro instanceof SyntaxError ? 'Não foi possível carregar o produto.' : erro.message;
     }
 }
+
+function atualizarCamposFracionamento() {
+    const habilitado = seletorFracionamento.value === '1';
+    camposFracionados.hidden = !habilitado;
+    campoFatorMl.disabled = !habilitado;
+    campoFatorDose.disabled = !habilitado;
+    const nenhumFatorInformado = campoFatorMl.value === '' && campoFatorDose.value === '';
+    campoFatorMl.required = habilitado && nenhumFatorInformado;
+    campoFatorDose.required = habilitado && nenhumFatorInformado;
+}
+
+seletorFracionamento.addEventListener('change', atualizarCamposFracionamento);
+campoFatorMl.addEventListener('input', atualizarCamposFracionamento);
+campoFatorDose.addEventListener('input', atualizarCamposFracionamento);
 
 formEdicao.addEventListener('submit', async (evento) => {
     evento.preventDefault();

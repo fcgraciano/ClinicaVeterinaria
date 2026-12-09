@@ -3,7 +3,7 @@ require_once __DIR__ . '/../includes/autenticacao.php';
 exigir_role(array('estoque'));
 require __DIR__ . '/lotes-fefo.php';
 
-$saldo = $_SESSION['saida_estoque_saldo'] ?? null;
+$resultadoSaida = $_SESSION['saida_estoque_saldo'] ?? null;
 unset($_SESSION['saida_estoque_saldo']);
 $_SESSION['saida_estoque_token'] ??= bin2hex(random_bytes(32));
 
@@ -151,7 +151,11 @@ try {
                 mysqli_stmt_close($consulta);
                 mysqli_commit($conexao);
 
-                $_SESSION['saida_estoque_saldo'] = $saldoRestante;
+                $_SESSION['saida_estoque_saldo'] = [
+                    'saldo' => $saldoRestante,
+                    'quantidade' => formatarQuantidadeEstoque((string) $quantidade),
+                    'unidade' => $unidades[$unidade],
+                ];
                 unset($_SESSION['saida_estoque_token']);
                 header('Location: registrar-saida-de-estoque.php', true, 303);
                 exit;
@@ -175,9 +179,10 @@ include __DIR__ . '/../includes/cabecalho.php';
 <div class="col-lg-6 mx-auto">
 <h1 class="mb-3">Registrar saída de estoque</h1>
 
-<?php if ($saldo !== null): ?>
+<?php if ($resultadoSaida !== null): ?>
     <div class="alert alert-success" role="status">
-        Saída registrada. Saldo do lote: <?= htmlspecialchars(formatarQuantidadeEstoque((string) $saldo)) ?> unidade(s).
+        Saída de <?= htmlspecialchars($resultadoSaida['quantidade']) ?> <?= htmlspecialchars($resultadoSaida['unidade']) ?> registrada.
+        Saldo do lote: <?= htmlspecialchars(formatarQuantidadeEstoque((string) $resultadoSaida['saldo'])) ?> unidade(s) padrão.
     </div>
 <?php endif; ?>
 <?php if ($erroBanco !== ''): ?>
@@ -214,7 +219,11 @@ include __DIR__ . '/../includes/cabecalho.php';
                         $rotuloLote .= ' — Exige responsável técnico';
                     }
                     ?>
-                    <option value="<?= htmlspecialchars((string) $lote['id']) ?>" <?= $loteId === (string) $lote['id'] ? 'selected' : '' ?>>
+                    <option value="<?= htmlspecialchars((string) $lote['id']) ?>"
+                        data-fracionamento="<?= (int) $lote['fracionamento_habilitado'] ?>"
+                        data-fator-ml="<?= htmlspecialchars((string) $lote['fator_ml']) ?>"
+                        data-fator-dose="<?= htmlspecialchars((string) $lote['fator_dose']) ?>"
+                        <?= $loteId === (string) $lote['id'] ? 'selected' : '' ?>>
                         <?= htmlspecialchars($rotuloLote) ?>
                     </option>
                 <?php endforeach; ?>
@@ -224,13 +233,14 @@ include __DIR__ . '/../includes/cabecalho.php';
             <?php endif; ?>
         </div>
         <div class="mb-3">
-            <label class="form-label" for="unidade">Unidade de medida</label>
+            <label class="form-label" for="unidade">Unidade para esta baixa</label>
             <select class="form-select<?= isset($erros['unidade']) ? ' is-invalid' : '' ?>" id="unidade" name="unidade"
                 <?php if (isset($erros['unidade'])): ?>aria-invalid="true" aria-describedby="unidade-erro"<?php endif; ?>>
                 <?php foreach ($unidades as $valor => $rotulo): ?>
-                    <option value="<?= $valor ?>" <?= $unidade === $valor ? 'selected' : '' ?>><?= $rotulo ?></option>
+                    <option value="<?= $valor ?>" <?= $unidade === $valor ? 'selected' : '' ?>><?= $valor === 'unidade' ? 'Unidade padrão' : $rotulo ?></option>
                 <?php endforeach; ?>
             </select>
+            <div class="form-text" id="unidade-ajuda">As opções fracionadas e seus fatores dependem do produto do lote selecionado. O saldo continua controlado em unidades padrão.</div>
             <?php if (isset($erros['unidade'])): ?>
                 <div class="invalid-feedback" id="unidade-erro"><?= $erros['unidade'] ?></div>
             <?php endif; ?>
