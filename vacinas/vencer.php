@@ -543,7 +543,7 @@ include __DIR__ . '/../includes/cabecalho.php';
                                 <?php if (empty($v['tutor'])): ?>
                                     <span class="badge text-bg-secondary">Sem tutor</span>
                                     <br>
-                                    <a href="../cadastro/animais/index.php?voltar=vacinas" class="small">
+                                    <a href="../cadastro/animais.php" class="small">
                                         Vincular tutor
                                     </a>
                                 <?php else: ?>

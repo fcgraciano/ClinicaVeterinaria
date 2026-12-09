@@ -518,7 +518,7 @@ include __DIR__ . '/../includes/cabecalho.php';
 <?php if (count($animais) === 0): ?>
     <div class="alert alert-warning">
         Nenhum animal cadastrado ainda.
-        <a href="../cadastro/animais/index.php" class="alert-link">Cadastre um animal</a>
+        <a href="../cadastro/cadastro_animal.php" class="alert-link">Cadastre um animal</a>
         para poder registrar a aplicação.
     </div>
 <?php endif; ?>
@@ -787,7 +787,7 @@ include __DIR__ . '/../includes/cabecalho.php';
                 <?php if (count($animais) === 0): ?>
                     <p class="text-secondary mb-0">
                         Nenhum animal cadastrado.
-                        <a href="../cadastro/animais/index.php">Cadastre um animal</a>.
+                        <a href="../cadastro/cadastro_animal.php">Cadastre um animal</a>.
                     </p>
                 <?php else: ?>
                     <div class="list-group" id="listaAnimais">

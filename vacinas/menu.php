@@ -5,5 +5,5 @@
 <li><a class="dropdown-item" href="../vacinas/aplicacao.php">Aplicação de vacinas</a></li>
 <li><a class="dropdown-item" href="../vacinas/vencer.php">Vacinas a vencer</a></li>
 <li><a class="dropdown-item" href="../vacinas/notificar.php">Processar notificações</a></li>
-<li><a class="dropdown-item" href="../cadastro/tutores/index.php?voltar=vacinas">Cadastro de tutores</a></li>
-<li><a class="dropdown-item" href="../cadastro/animais/index.php?voltar=vacinas">Cadastro de animais</a></li>
+<li><a class="dropdown-item" href="../cadastro/tutores.php">Cadastro de tutores</a></li>
+<li><a class="dropdown-item" href="../cadastro/animais.php">Cadastro de animais</a></li>

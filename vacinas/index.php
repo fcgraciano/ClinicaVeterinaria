@@ -58,7 +58,7 @@ include '../includes/cabecalho.php';
     </div>
 
     <div class="col-6 col-lg-4">
-        <a href="../cadastro/tutores/index.php?voltar=vacinas" class="card card-modulo h-100 text-decoration-none">
+        <a href="../cadastro/tutores.php" class="card card-modulo h-100 text-decoration-none">
             <div class="card-body">
                 <i class="bi bi-people"></i>
                 <h3 class="h6 mt-2 text-dark">Cadastro de Tutores</h3>
@@ -68,7 +68,7 @@ include '../includes/cabecalho.php';
     </div>
 
     <div class="col-6 col-lg-4">
-        <a href="../cadastro/animais/index.php?voltar=vacinas" class="card card-modulo h-100 text-decoration-none">
+        <a href="../cadastro/animais.php" class="card card-modulo h-100 text-decoration-none">
             <div class="card-body">
                 <i class="bi bi-heart-pulse"></i>
                 <h3 class="h6 mt-2 text-dark">Cadastro de Animais</h3>
