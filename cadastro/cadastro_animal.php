@@ -174,7 +174,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     : null;
 
                 // Salvar o animal no banco de dados
-                $sql = "INSERT INTO animais (
+                $sql = "INSERT INTO animais_cadastro (
                             tutor_id,
                             nome,
                             especie,
