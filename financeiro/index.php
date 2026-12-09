@@ -1,57 +1,82 @@
 <?php
-// Funções compartilhadas pelas páginas do módulo Financeiro.
-if (session_status() === PHP_SESSION_NONE) { session_start(); }
+require_once __DIR__ . '/funcoes.php';
+$pagina = 'painel';
+$erro = null;
+$r = ['a_vencer' => 0, 'vencidas' => 0, 'recebido_mes' => 0];
+$fechado = false;
 
-// Login: quando o grupo de Segurança entregar, ative a linha abaixo para exigir usuário admin/financeiro.
-// require_once __DIR__ . '/proteger_financeiro.php';
-
-// Conexão padrão do projeto (define $servidor, $usuario, $senha e $banco) e o $pdo usado nestas páginas.
-require_once __DIR__ . '/../includes/conexao.php';
-$pdo = new PDO("mysql:host=$servidor;dbname=$banco;charset=utf8mb4", $usuario, $senha, [
-    PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-]);
-
-const MESES = ['', 'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
-               'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-
-function h($v): string { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
-function reais($v): string { return 'R$ ' . number_format((float) $v, 2, ',', '.'); }
-function dmy(string $d): string { return date('d/m/Y', strtotime($d)); }
-function nomeMes(string $comp): string { return MESES[(int) substr($comp, 5, 2)] . ' de ' . substr($comp, 0, 4); }
-function mesValido(string $m): bool { return (bool) preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $m); }
-
-function csrf(): string {
-    if (empty($_SESSION['csrf'])) { $_SESSION['csrf'] = bin2hex(random_bytes(16)); }
-    return $_SESSION['csrf'];
-}
-function csrf_campo(): string { return '<input type="hidden" name="csrf" value="' . h(csrf()) . '">'; }
-function csrf_ok(): bool { return hash_equals(csrf(), $_POST['csrf'] ?? ''); }
-
-/** Mensagem que sobrevive a um redirecionamento. flash('texto') grava; flash() lê e apaga. */
-function flash(?string $msg = null): ?string {
-    if ($msg !== null) { $_SESSION['flash'] = $msg; return null; }
-    $m = $_SESSION['flash'] ?? null;
-    unset($_SESSION['flash']);
-    return $m;
-}
-
-function mesFechado(PDO $pdo, string $competencia): bool {
-    $st = $pdo->prepare('SELECT 1 FROM fechamento_mensal WHERE competencia = ?');
-    $st->execute([$competencia]);
-    return (bool) $st->fetchColumn();
-}
-
-/** Previsto (vencimentos), recebido (entradas) e em aberto do período. */
-function totaisMes(PDO $pdo, string $ini, string $fim): array {
-    $st = $pdo->prepare(
+try {
+    $r = $pdo->query(
         "SELECT
-           COALESCE(SUM(CASE WHEN vencimento BETWEEN ? AND ? THEN valor END), 0) AS previsto,
-           COALESCE(SUM(CASE WHEN recebido_em BETWEEN ? AND ? THEN valor END), 0) AS recebido,
-           COALESCE(SUM(CASE WHEN vencimento BETWEEN ? AND ? AND recebido_em IS NULL THEN valor END), 0) AS aberto,
-           COALESCE(SUM(CASE WHEN vencimento BETWEEN ? AND ? THEN 1 END), 0) AS qtd
+           COALESCE(SUM(CASE WHEN recebido_em IS NULL AND vencimento >= CURDATE() THEN valor END), 0) AS a_vencer,
+           COALESCE(SUM(CASE WHEN recebido_em IS NULL AND vencimento <  CURDATE() THEN valor END), 0) AS vencidas,
+           COALESCE(SUM(CASE WHEN DATE_FORMAT(recebido_em, '%Y-%m') = DATE_FORMAT(CURDATE(), '%Y-%m') THEN valor END), 0) AS recebido_mes
          FROM contas_receber"
-    );
-    $st->execute([$ini, $fim, $ini, $fim, $ini, $fim, $ini, $fim]);
-    return $st->fetch();
+    )->fetch();
+    $fechado = mesFechado($pdo, date('Y-m'));
+} catch (PDOException $e) {
+    $erro = 'Não foi possível ler as tabelas do financeiro. Rode o arquivo banco/05_financeiro.sql no banco do projeto.';
 }
+
+$modulos = [
+    ['contas_receber.php', 'bi-cash-stack', 'Contas a receber', 'Cadastre cobranças, acompanhe vencimentos e dê baixa nos recebimentos.'],
+    ['pagamentos.php', 'bi-receipt', 'Pagamentos', 'Histórico de tudo o que já foi recebido, com busca e filtro por mês.'],
+    ['fechamento_mensal.php', 'bi-calendar2-check', 'Fechamento mensal', 'Previsto, recebido e em aberto do mês, e o fechamento do período.'],
+];
+include '../includes/cabecalho.php';
+include __DIR__ . '/_navegacao.php';
+?>
+
+<div class="boas-vindas">
+    <h1 class="h2">Financeiro</h1>
+    <p class="lead mb-0">Resumo de <?= h(nomeMes(date('Y-m'))) ?>.</p>
+</div>
+
+<?php if ($erro): ?><div class="alert alert-danger"><?= h($erro) ?></div><?php endif; ?>
+
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-3">
+        <a href="pagamentos.php" class="card card-modulo h-100 text-decoration-none text-white" style="background:#0f766e">
+            <div class="card-body"><div class="small opacity-75">Recebido neste mês</div><div class="h4 mb-0"><?= reais($r['recebido_mes']) ?></div></div>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a href="contas_receber.php?f=a_vencer" class="card card-modulo h-100 text-decoration-none">
+            <div class="card-body"><div class="small text-secondary">A vencer</div><div class="h4 mb-0 text-dark"><?= reais($r['a_vencer']) ?></div></div>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a href="contas_receber.php?f=vencidas" class="card card-modulo h-100 text-decoration-none">
+            <div class="card-body"><div class="small text-secondary">Vencidas</div><div class="h4 mb-0 text-danger"><?= reais($r['vencidas']) ?></div></div>
+        </a>
+    </div>
+    <div class="col-12 col-md-3">
+        <a href="fechamento_mensal.php" class="card card-modulo h-100 text-decoration-none">
+            <div class="card-body"><div class="small text-secondary">Fechamento do mês</div>
+                <div class="h5 mb-0 text-dark"><?= $fechado ? '<i class="bi bi-lock-fill text-success"></i> Fechado' : '<i class="bi bi-unlock text-warning"></i> Em aberto' ?></div></div>
+        </a>
+    </div>
+</div>
+
+<h2 class="h5 mb-3">Funcionalidades</h2>
+<div class="row g-3 mb-4">
+    <?php foreach ($modulos as [$href, $icone, $titulo, $desc]): ?>
+    <div class="col-12 col-md-4">
+        <a href="<?= $href ?>" class="card card-modulo h-100 text-decoration-none">
+            <div class="card-body">
+                <i class="bi <?= $icone ?>"></i>
+                <h3 class="h6 mt-2 text-dark"><?= $titulo ?></h3>
+                <p class="small text-secondary mb-0"><?= $desc ?></p>
+            </div>
+        </a>
+    </div>
+    <?php endforeach; ?>
+</div>
+
+<div class="row g-0 border rounded bg-white small text-center">
+    <div class="col-12 col-md-4 p-3 border-end"><strong>1. Cadastrar</strong><br><span class="text-secondary">Lance a cobrança em Contas a receber.</span></div>
+    <div class="col-12 col-md-4 p-3 border-end"><strong>2. Receber</strong><br><span class="text-secondary">A baixa vira um registro em Pagamentos.</span></div>
+    <div class="col-12 col-md-4 p-3"><strong>3. Fechar</strong><br><span class="text-secondary">No fim do mês, o Fechamento trava os números.</span></div>
+</div>
+
+<?php include '../includes/rodape.php'; ?>
