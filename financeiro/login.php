@@ -1,9 +1,7 @@
-
 <?php
 
 require_once "conexaoBD.php";
 require_once "sessao.php";
-
 
 if (isset($_SESSION['usuario_id'])) {
     header("Location: index.php");
@@ -45,41 +43,57 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 }
 
 ?>
-
-<!DOCTYPE html>
-<html lang="pt-br">
-
+<!doctype html>
+<html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Login - Patas & Cia</title>
+
+    <!-- Bootstrap e ícones (os mesmos do includes/cabecalho.php) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="../css/estilo.css">
 </head>
+<body class="d-flex align-items-center" style="min-height:100vh">
 
-<body>
+<main class="container" style="max-width:420px">
 
-    <h2>Clínica Veterinária Patas & Cia</h2>
-    <h3>Entrar no sistema</h3>
+    <div class="boas-vindas text-center mb-3">
+        <i class="bi bi-heart-pulse-fill fs-1" style="color:#f59e0b"></i>
+        <h1 class="h3 mt-2 mb-1">Patas & Cia</h1>
+        <p class="mb-0">Clínica Veterinária · Financeiro</p>
+    </div>
 
-    <?php if (isset($_GET['erro']) && $_GET['erro'] === 'expirada'): ?>
-        <p>Sua sessão expirou por inatividade. Entre novamente.</p>
-    <?php endif; ?>
+    <div class="card shadow-sm">
+        <div class="card-body p-4">
+            <h2 class="h5 mb-3">Entrar no sistema</h2>
 
-    <p style="color:red;">
-        <?= htmlspecialchars($erro) ?>
-    </p>
+            <?php if (isset($_GET['erro']) && $_GET['erro'] === 'expirada'): ?>
+                <div class="alert alert-warning" role="alert">Sua sessão expirou por inatividade. Entre novamente.</div>
+            <?php endif; ?>
 
-    <form method="POST">
+            <?php if ($erro !== ""): ?>
+                <div class="alert alert-danger" role="alert"><?= htmlspecialchars($erro) ?></div>
+            <?php endif; ?>
 
-        <label>E-mail:</label><br>
-        <input type="email" name="email" required>
-        <br><br>
+            <form method="POST">
+                <div class="mb-3">
+                    <label class="form-label" for="email">E-mail</label>
+                    <input class="form-control" type="email" id="email" name="email" autocomplete="username" required autofocus>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label" for="senha">Senha</label>
+                    <input class="form-control" type="password" id="senha" name="senha" autocomplete="current-password" required>
+                </div>
+                <button class="btn btn-success w-100" type="submit">
+                    <i class="bi bi-box-arrow-in-right"></i> Entrar
+                </button>
+            </form>
+        </div>
+    </div>
 
-        <label>Senha:</label><br>
-        <input type="password" name="senha" required>
-        <br><br>
-
-        <button type="submit">Entrar</button>
-
-    </form>
+</main>
 
 </body>
 </html>
