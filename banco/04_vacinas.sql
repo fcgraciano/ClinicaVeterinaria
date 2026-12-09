@@ -70,7 +70,7 @@ CREATE TABLE IF NOT EXISTS animais (
     Altura         DECIMAL(5,2) NOT NULL,
     Cor            VARCHAR(50)  NOT NULL,
     Observacoes    TEXT NULL,
-    tutor_id       INT UNSIGNED NULL,
+    tutor_id       INT NULL,
     ativo          TINYINT(1) NOT NULL DEFAULT 1,
     PRIMARY KEY (Animalid),
     KEY idx_animais_tutor (tutor_id),
@@ -93,7 +93,7 @@ CREATE TABLE IF NOT EXISTS vacinas (
 -- Se as tabelas já existiam sem estas colunas, adiciona agora.
 -- ADD COLUMN IF NOT EXISTS é suportado pelo MariaDB 10.x (XAMPP).
 ALTER TABLE animais
-    ADD COLUMN IF NOT EXISTS tutor_id INT UNSIGNED NULL,
+    ADD COLUMN IF NOT EXISTS tutor_id INT  NULL,
     ADD COLUMN IF NOT EXISTS ativo TINYINT(1) NOT NULL DEFAULT 1;
 
 -- Adiciona a FK de tutor_id apenas se ela ainda não existir
@@ -150,7 +150,7 @@ CREATE TABLE IF NOT EXISTS vacinas_aplicadas (
 CREATE TABLE IF NOT EXISTS notificacoes (
     id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
     animal_id          INT NOT NULL,
-    tutor_id           INT UNSIGNED NOT NULL,
+    tutor_id           INT NOT NULL,
     vacina_aplicada_id INT UNSIGNED NOT NULL,
     tipo               VARCHAR(40) NOT NULL DEFAULT 'lembrete_vacina',
     canal              ENUM('email','whatsapp','sms','sistema') NOT NULL DEFAULT 'email',

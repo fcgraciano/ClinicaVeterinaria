@@ -330,6 +330,8 @@ function fin_render_topo(mysqli $conexao, string $ativo, string $titulo, string 
         'pendencias'  => ['href' => 'pendencias.php',          'label' => 'Pendências',          'icon' => 'bi-hourglass-split'],
         'historico'   => ['href' => 'historico.php',           'label' => 'Histórico e Recibos', 'icon' => 'bi-receipt'],
         'diario'      => ['href' => 'faturamentoDiario.php',   'label' => 'Faturamento Diário',  'icon' => 'bi-calendar-day'],
+                'despesas'    => ['href' => 'despesas.php',            'label' => 'Despesas',            'icon' => 'bi-cash-stack'],
+
         'relatorios'  => ['href' => 'exportacao.php',          'label' => 'Relatórios / Exportar', 'icon' => 'bi-file-earmark-spreadsheet'],
         'fechamento'  => ['href' => 'fechamento.php',          'label' => 'Fechamento Mensal',   'icon' => 'bi-lock'],
     ];
