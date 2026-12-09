@@ -24,18 +24,46 @@ if ($esquema['animais']) {
     }
 }
 
-$erro = '';
-$descricao = trim((string) ($_POST['descricao'] ?? ''));
-$categoria = trim((string) ($_POST['categoria'] ?? 'Consulta'));
-$forma     = trim((string) ($_POST['forma_pagamento'] ?? 'Pix'));
-$valorRaw  = trim((string) ($_POST['valor_bruto'] ?? ''));
-$descRaw   = trim((string) ($_POST['desconto'] ?? '0,00'));
-$dataPag   = trim((string) ($_POST['data_pagamento'] ?? date('Y-m-d')));
-$animalId  = (int) ($_POST['animal_id'] ?? 0);
-$tutorId   = (int) ($_POST['tutor_id'] ?? 0);
-$obs       = trim((string) ($_POST['observacoes'] ?? ''));
+// Produtos vindos do módulo de Estoque
+$produtosEstoque = [];
+if (fin_tabela_existe($conexao, 'produtos')) {
+    $temCatEst = fin_tabela_existe($conexao, 'categorias');
+    $colCatEst = $temCatEst ? 'c.nome AS categoria_estoque' : 'NULL AS categoria_estoque';
+    $joinCatEst = $temCatEst ? 'LEFT JOIN categorias c ON c.id = p.categoria_id' : '';
+    $resProd = mysqli_query(
+        $conexao,
+        "SELECT p.id, p.nome, p.codigo_barras, $colCatEst
+           FROM produtos p
+           $joinCatEst
+          ORDER BY p.nome ASC"
+    );
+    if ($resProd) {
+        $produtosEstoque = mysqli_fetch_all($resProd, MYSQLI_ASSOC);
+    }
+}
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && $esquema['pagamentos']) {
+$erro = '';
+$ehPost = ($_SERVER['REQUEST_METHOD'] === 'POST');
+$fonte = $ehPost ? $_POST : $_GET;
+
+$descricao    = trim((string) ($fonte['descricao'] ?? ''));
+$categoria    = trim((string) ($fonte['categoria'] ?? 'Consulta'));
+$forma        = trim((string) ($fonte['forma_pagamento'] ?? 'Pix'));
+$valorRaw     = trim((string) ($fonte['valor_bruto'] ?? ($fonte['valor'] ?? '')));
+$descRaw      = trim((string) ($fonte['desconto'] ?? '0,00'));
+$dataPag      = trim((string) ($fonte['data_pagamento'] ?? date('Y-m-d')));
+$animalId     = (int) ($fonte['animal_id'] ?? 0);
+$tutorId      = (int) ($fonte['tutor_id'] ?? 0);
+$obs          = trim((string) ($fonte['observacoes'] ?? ''));
+$origem       = trim((string) ($fonte['origem'] ?? 'manual'));
+$referenciaId = (int) ($fonte['referencia_id'] ?? 0);
+$produtoId    = (int) ($fonte['produto_id'] ?? 0);
+
+if ($origem === '') {
+    $origem = 'manual';
+}
+
+if ($ehPost && $esquema['pagamentos']) {
     $valorBruto = numero_br($valorRaw);
     $desconto   = $descRaw === '' ? 0.0 : numero_br($descRaw);
 
@@ -58,6 +86,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $esquema['pagamentos']) {
     } else {
         $valorLiquido = round($valorBruto - $desconto, 2);
         $usuarioId = (int) ($_SESSION['usuario_id'] ?? 0);
+
+        if ($produtoId > 0 && $origem === 'manual') {
+            $origem = 'produto';
+            $referenciaId = $produtoId;
+        }
 
         $campos = ['descricao', 'categoria', 'valor', 'data_pagamento', 'status'];
         $placeholders = ['?', '?', '?', '?', "'pago'"];
@@ -102,7 +135,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $esquema['pagamentos']) {
         }
         if ($esquema['col_origem']) {
             $campos[] = 'origem';
-            $placeholders[] = "'manual'";
+            $placeholders[] = '?';
+            $types .= 's';
+            $params[] = mb_substr($origem, 0, 40);
+        }
+        if ($esquema['col_referencia_id'] && $referenciaId > 0) {
+            $campos[] = 'referencia_id';
+            $placeholders[] = '?';
+            $types .= 'i';
+            $params[] = $referenciaId;
         }
         if ($esquema['col_observacoes'] && $obs !== '') {
             $campos[] = 'observacoes';
@@ -130,7 +171,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $esquema['pagamentos']) {
 $okId = (int) ($_GET['ok'] ?? 0);
 
 include __DIR__ . '/../includes/cabecalho.php';
-fin_render_topo($conexao, 'novo', 'Registrar Novo Pagamento', 'Lançamento manual no caixa da clínica');
+fin_render_topo($conexao, 'novo', 'Registrar Novo Pagamento', 'Lançamento no caixa da clínica com vínculo ao Estoque, Tutores e Animais');
 ?>
 
 <?php if ($okId > 0): ?>
@@ -150,8 +191,32 @@ fin_render_topo($conexao, 'novo', 'Registrar Novo Pagamento', 'Lançamento manua
 <?php endif; ?>
 
 <form method="POST" class="card shadow-sm">
+    <input type="hidden" name="origem" id="origem" value="<?= h($origem) ?>">
+    <input type="hidden" name="referencia_id" id="referencia_id" value="<?= (int) $referenciaId ?>">
+
     <div class="card-body">
         <div class="row g-3">
+            <?php if (!empty($produtosEstoque)): ?>
+            <div class="col-12">
+                <label class="form-label" for="produto_id">
+                    <i class="bi bi-box-seam text-primary"></i> Produto do Estoque (opcional — preenche descrição e categoria)
+                </label>
+                <select id="produto_id" name="produto_id" class="form-select">
+                    <option value="0">— Lançamento avulso / Serviço clínico —</option>
+                    <?php foreach ($produtosEstoque as $prod): ?>
+                        <option value="<?= (int) $prod['id'] ?>"
+                                data-nome="<?= h($prod['nome']) ?>"
+                                data-codigo="<?= h($prod['codigo_barras']) ?>"
+                                <?= $produtoId === (int) $prod['id'] ? 'selected' : '' ?>>
+                            <?= h($prod['nome']) ?>
+                            <?= !empty($prod['codigo_barras']) ? ' · Cód: ' . h($prod['codigo_barras']) : '' ?>
+                            <?= !empty($prod['categoria_estoque']) ? ' (' . h($prod['categoria_estoque']) . ')' : '' ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <?php endif; ?>
+
             <div class="col-md-8">
                 <label class="form-label" for="descricao">Descrição do serviço / item <span class="text-danger">*</span></label>
                 <input type="text" id="descricao" name="descricao" class="form-control" maxlength="150"
@@ -253,6 +318,11 @@ fin_render_topo($conexao, 'novo', 'Registrar Novo Pagamento', 'Lançamento manua
     const visorTotal = document.getElementById('total-liquido');
     const selectAnimal = document.getElementById('animal_id');
     const selectTutor  = document.getElementById('tutor_id');
+    const selectProduto = document.getElementById('produto_id');
+    const campoDescTexto = document.getElementById('descricao');
+    const selectCategoria = document.getElementById('categoria');
+    const campoOrigem = document.getElementById('origem');
+    const campoRefId = document.getElementById('referencia_id');
 
     function parseNum(v) {
         const n = parseFloat(String(v || '0').replace(/\./g, '').replace(',', '.'));
@@ -276,6 +346,24 @@ fin_render_topo($conexao, 'novo', 'Registrar Novo Pagamento', 'Lançamento manua
             const tutor = opt ? opt.getAttribute('data-tutor') : '0';
             if (tutor && tutor !== '0') {
                 selectTutor.value = tutor;
+            }
+        });
+    }
+
+    if (selectProduto) {
+        selectProduto.addEventListener('change', function () {
+            const id = parseInt(this.value || '0', 10);
+            if (id > 0) {
+                const opt = this.options[this.selectedIndex];
+                const nome = opt.getAttribute('data-nome') || '';
+                const cod = opt.getAttribute('data-codigo') || '';
+                campoDescTexto.value = ('Produto: ' + nome + (cod ? ' (' + cod + ')' : '')).slice(0, 150);
+                selectCategoria.value = 'Produtos';
+                campoOrigem.value = 'produto';
+                campoRefId.value = String(id);
+            } else {
+                campoOrigem.value = 'manual';
+                campoRefId.value = '0';
             }
         });
     }
