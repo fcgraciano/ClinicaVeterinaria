@@ -1,5 +1,4 @@
-<?php  include '../includes/cabecalho.php'; ?>
-
+<?php include '../includes/cabecalho.php'; ?>
 
 <style>
     .cadastro-container {
@@ -15,7 +14,6 @@
         margin-bottom: 35px;
         box-shadow: 0 4px 12px rgba(17, 121, 111, 0.12);
     }
-
 
     .cadastro-banner h1 {
         font-size: 32px;
@@ -203,7 +201,7 @@
                     e tutor responsável.
                 </p>
 
-                <a href="animais/index.php" class="cadastro-botao">
+                <a href="cadastro_animal.php" class="cadastro-botao">
                     Novo Animal <span>→</span>
                 </a>
 
@@ -246,7 +244,7 @@
                     edite informações ou exclua registros.
                 </p>
 
-                <a href="tutores/index.php" class="cadastro-botao">
+                <a href="tutores.php" class="cadastro-botao">
                     Ver Tutores <span>→</span>
                 </a>
 
@@ -270,7 +268,7 @@
                     edite informações ou exclua registros.
                 </p>
 
-                <a href="animais/index.php" class="cadastro-botao">
+                <a href="animais.php" class="cadastro-botao">
                     Ver Animais <span>→</span>
                 </a>
 
