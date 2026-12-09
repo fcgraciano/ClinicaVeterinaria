@@ -43,12 +43,17 @@ if (!is_string($ok)) {
     $ok = '';
 }
 
+// Os animais vem do registro do modulo de Cadastro (tabela animais).
 $animais = mysqli_fetch_all(
     mysqli_query(
         $conexao,
-        'SELECT Animalid, Nome, Especie, Raca, DataNascimento, Cor
-           FROM animais
-          ORDER BY Nome'
+        'SELECT a.id, a.nome, a.especie, a.raca, a.data_nascimento, a.cor,
+                t.nome AS tutor_nome
+           FROM animais a
+           LEFT JOIN tutores t ON t.id = a.tutor_id
+          WHERE a.ativo = 1
+            AND a.data_obito IS NULL
+          ORDER BY a.nome'
     ),
     MYSQLI_ASSOC
 );
@@ -69,9 +74,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $stmt = mysqli_prepare(
                 $conexao,
                 'SELECT va.id, va.pago, va.pagamento_id, va.valor, va.animal_id, va.vacina_id, va.dose,
-                        an.Nome AS animal_nome, v.TipoVacina AS tipo_vacina
+                        an.nome AS animal_nome, v.TipoVacina AS tipo_vacina
                    FROM vacinas_aplicadas va
-                   LEFT JOIN animais an ON an.Animalid = va.animal_id
+                   LEFT JOIN animais an ON an.id = va.animal_id
                    LEFT JOIN vacinas v  ON v.Vacinaid  = va.vacina_id
                   WHERE va.id = ?'
             );
@@ -231,14 +236,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $erro = 'As observações devem ter no máximo 500 caracteres.';
     } else {
         // Confere se o animal existe
-        $stmt = mysqli_prepare($conexao, 'SELECT Animalid, Nome FROM animais WHERE Animalid = ?');
+        $stmt = mysqli_prepare($conexao, 'SELECT id, nome FROM animais WHERE id = ?');
         mysqli_stmt_bind_param($stmt, 'i', $animalid);
         mysqli_stmt_execute($stmt);
         $resultadoAnimal = mysqli_stmt_get_result($stmt);
         $animalDados = $resultadoAnimal ? mysqli_fetch_assoc($resultadoAnimal) : null;
         mysqli_stmt_close($stmt);
         $animalExiste = (bool) $animalDados;
-        $animalNome = $animalDados ? $animalDados['Nome'] : ('Animal #' . $animalid);
+        $animalNome = $animalDados ? $animalDados['nome'] : ('Animal #' . $animalid);
 
         if (!$animalExiste) {
             $erro = 'Selecione um animal válido.';
@@ -395,7 +400,7 @@ if (isset($_POST['animalid']) && is_scalar($_POST['animalid'])) {
 
 if ($animalPreSelecionado > 0) {
     foreach ($animais as $animal) {
-        if ((int) $animal['Animalid'] === $animalPreSelecionado) {
+        if ((int) $animal['id'] === $animalPreSelecionado) {
             $animalSelecionado = $animal;
             break;
         }
@@ -422,10 +427,10 @@ $busca = mb_substr($busca, 0, 100);
 $buscaAtiva = $busca !== '';
 
 $sqlAplicacoes = 'SELECT va.id, va.animal_id, va.data_aplicacao, va.data_proxima_dose, va.dose,
-                         va.triagem, va.peso, va.pago, v.TipoVacina, an.Nome AS Animal
+                         va.triagem, va.peso, va.pago, v.TipoVacina, an.nome AS Animal
                     FROM vacinas_aplicadas va
                     JOIN vacinas v ON v.Vacinaid = va.vacina_id
-                    LEFT JOIN animais an ON an.Animalid = va.animal_id';
+                    LEFT JOIN animais an ON an.id = va.animal_id';
 
 $condicoesBusca = [];
 $parametrosBusca = [];
@@ -433,7 +438,7 @@ $tiposBusca = '';
 $termoLike = '%' . addcslashes($busca, '%_\\') . '%';
 
 if ($buscaAtiva) {
-    $condicoesBusca[] = 'an.Nome LIKE ?';
+    $condicoesBusca[] = 'an.nome LIKE ?';
     $parametrosBusca[] = $termoLike;
     $tiposBusca .= 's';
 
@@ -467,22 +472,24 @@ if ($buscaAtiva) {
 $animaisSemAplicacao = [];
 
 if ($buscaAtiva) {
-    $sqlAnimais = 'SELECT an.Animalid, an.Nome
+    $sqlAnimais = 'SELECT an.id, an.nome
                      FROM animais an
-                     LEFT JOIN vacinas_aplicadas va ON va.animal_id = an.Animalid
+                     LEFT JOIN vacinas_aplicadas va ON va.animal_id = an.id
                     WHERE va.id IS NULL
-                      AND (an.Nome LIKE ?';
+                      AND an.ativo = 1
+                      AND an.data_obito IS NULL
+                      AND (an.nome LIKE ?';
 
     $parametrosAnimais = [$termoLike];
     $tiposAnimais = 's';
 
     if (ctype_digit($busca)) {
-        $sqlAnimais .= ' OR an.Animalid = ?';
+        $sqlAnimais .= ' OR an.id = ?';
         $parametrosAnimais[] = (int) $busca;
         $tiposAnimais .= 'i';
     }
 
-    $sqlAnimais .= ') ORDER BY an.Nome';
+    $sqlAnimais .= ') ORDER BY an.nome';
 
     $stmt = mysqli_prepare($conexao, $sqlAnimais);
     mysqli_stmt_bind_param($stmt, $tiposAnimais, ...$parametrosAnimais);
@@ -543,7 +550,7 @@ include __DIR__ . '/../includes/cabecalho.php';
                     <input type="hidden" name="acao" value="aplicar">
                     <input type="hidden" name="busca" value="<?= h($busca) ?>">
                     <input type="hidden" name="animalid" id="animalid"
-                           value="<?= $animalSelecionado ? (int) $animalSelecionado['Animalid'] : '' ?>">
+                           value="<?= $animalSelecionado ? (int) $animalSelecionado['id'] : '' ?>">
                     <input type="hidden" name="vacinaid" id="vacinaid" value="">
                     <input type="hidden" name="dose" id="dose" value="">
                     <input type="hidden" name="pago" id="pago" value="<?= $pagoSelecionado ? '1' : '0' ?>">
@@ -554,9 +561,9 @@ include __DIR__ . '/../includes/cabecalho.php';
                                 class="btn btn-outline-secondary w-100 text-start d-flex align-items-center gap-2"
                                 data-bs-toggle="modal" data-bs-target="#modalAnimal">
                             <span id="animalIcone" class="icone-animal <?= $animalSelecionado ? '' : 'd-none' ?>"
-                                  aria-hidden="true"><?= $animalSelecionado ? icone_especie($animalSelecionado['Especie']) : '' ?></span>
+                                  aria-hidden="true"><?= $animalSelecionado ? icone_especie($animalSelecionado['especie']) : '' ?></span>
                             <span id="animalTexto" class="<?= $animalSelecionado ? '' : 'text-secondary' ?>">
-                                <?= $animalSelecionado ? h($animalSelecionado['Nome']) : 'Selecione o animal' ?>
+                                <?= $animalSelecionado ? h($animalSelecionado['nome']) : 'Selecione o animal' ?>
                             </span>
                             <i class="bi bi-chevron-down ms-auto"></i>
                         </button>
@@ -740,15 +747,15 @@ include __DIR__ . '/../includes/cabecalho.php';
                                     <tr class="table-info">
                                         <td class="text-secondary">—</td>
                                         <td>
-                                            <strong><?= h($animal['Nome']) ?></strong>
+                                            <strong><?= h($animal['nome']) ?></strong>
                                             <span class="badge text-bg-secondary ms-1"
-                                                  title="ID do animal">#<?= (int) $animal['Animalid'] ?></span>
+                                                  title="ID do animal">#<?= (int) $animal['id'] ?></span>
                                         </td>
                                         <td colspan="5" class="text-secondary">
                                             Nenhuma aplicação registrada para este animal.
                                         </td>
                                         <td>
-                                            <a href="aplicacao.php?animal=<?= (int) $animal['Animalid'] ?>#formAplicacao"
+                                            <a href="aplicacao.php?animal=<?= (int) $animal['id'] ?>#formAplicacao"
                                                class="btn btn-sm btn-outline-primary">
                                                 <i class="bi bi-syringe"></i> Aplicar
                                             </a>
@@ -794,24 +801,27 @@ include __DIR__ . '/../includes/cabecalho.php';
                         <?php foreach ($animais as $animal): ?>
                             <?php
                             $buscaAnimal = mb_strtolower(
-                                $animal['Animalid'] . ' ' . $animal['Nome'] . ' ' . $animal['Especie'] . ' ' . $animal['Raca'] . ' ' . $animal['Cor'],
+                                $animal['id'] . ' ' . $animal['nome'] . ' ' . $animal['especie'] . ' ' . $animal['raca'] . ' ' . $animal['cor'] . ' ' . ($animal['tutor_nome'] ?? ''),
                                 'UTF-8'
                             );
                             ?>
                             <button type="button"
                                     class="list-group-item list-group-item-action d-flex align-items-center gap-3 animal-opcao"
-                                    data-animalid="<?= (int) $animal['Animalid'] ?>"
-                                    data-nome="<?= h($animal['Nome']) ?>"
+                                    data-animalid="<?= (int) $animal['id'] ?>"
+                                    data-nome="<?= h($animal['nome']) ?>"
                                     data-busca="<?= h($buscaAnimal) ?>">
-                                <span class="icone-animal" aria-hidden="true"><?= icone_especie($animal['Especie']) ?></span>
-                                <span class="visually-hidden">Espécie: <?= h($animal['Especie']) ?></span>
+                                <span class="icone-animal" aria-hidden="true"><?= icone_especie($animal['especie']) ?></span>
+                                <span class="visually-hidden">Espécie: <?= h($animal['especie']) ?></span>
                                 <span class="flex-grow-1 text-start">
                                     <strong class="d-block">
-                                        <?= h($animal['Nome']) ?>
-                                        <span class="badge text-bg-light text-secondary">#<?= (int) $animal['Animalid'] ?></span>
+                                        <?= h($animal['nome']) ?>
+                                        <span class="badge text-bg-light text-secondary">#<?= (int) $animal['id'] ?></span>
                                     </strong>
                                     <span class="small text-secondary">
-                                        <?= h($animal['Raca']) ?> · <?= idade($animal['DataNascimento']) ?>
+                                        <?= h($animal['raca']) ?> · <?= idade($animal['data_nascimento']) ?>
+                                        <?php if (!empty($animal['tutor_nome'])): ?>
+                                            · Tutor: <?= h($animal['tutor_nome']) ?>
+                                        <?php endif; ?>
                                     </span>
                                 </span>
                                 <i class="bi bi-chevron-right text-secondary"></i>

@@ -1,77 +1,103 @@
--- Patas & Cia
--- Compatibilidade entre o cadastro (01_cadastro.sql) e o financeiro/vacinas
--- (04_vacinas.sql, 05_faturamento_vacinas.sql e 06_financeiro.sql).
+-- ============================================================
+-- Patas & Cia - Compatibilidade entre Vacinas e Cadastro
+-- ------------------------------------------------------------
+-- O registro oficial de animais agora e o do modulo de Cadastro
+-- (01_cadastro.sql): tabela `animais` com as colunas id, nome,
+-- especie, raca, sexo, data_nascimento, peso, cor, castrado,
+-- observacoes, ativo, data_cadastro e data_obito.
 --
--- Rode este script DEPOIS de:
---   00_criar_banco.sql
---   01_cadastro.sql
---   04_vacinas.sql
---
--- Ele nao substitui 01_cadastro.sql: apenas completa as tabelas que ja
--- existiam com as colunas usadas pelo modulo de cadastro e cria a coluna
--- "id" de compatibilidade para o modulo de animais.
+-- Bancos antigos criados pelo modulo de Vacinas usavam a tabela
+-- `animais` com Animalid, Nome, Especie, ... Este script renomeia
+-- essas colunas para o padrao do Cadastro, preservando os dados.
+-- Pode ser executado mais de uma vez.
+-- ============================================================
 
 USE patas_db;
 
--- Tutores -------------------------------------------------------------------
+DROP PROCEDURE IF EXISTS sp_unifica_animais_cadastro;
 
--- Quando tutores veio de 04_vacinas.sql ela tem apenas
--- id, nome, email, telefone e ativo. Completa com os campos do cadastro.
-ALTER TABLE tutores
-    ADD COLUMN IF NOT EXISTS cpf VARCHAR(14) NULL,
-    ADD COLUMN IF NOT EXISTS cep VARCHAR(9) NULL,
-    ADD COLUMN IF NOT EXISTS logradouro VARCHAR(150) NULL,
-    ADD COLUMN IF NOT EXISTS numero VARCHAR(20) NULL,
-    ADD COLUMN IF NOT EXISTS bairro VARCHAR(100) NULL,
-    ADD COLUMN IF NOT EXISTS cidade VARCHAR(100) NULL,
-    ADD COLUMN IF NOT EXISTS estado CHAR(2) NULL,
-    ADD COLUMN IF NOT EXISTS complemento VARCHAR(150) NULL,
-    ADD COLUMN IF NOT EXISTS observacoes TEXT NULL,
-    ADD COLUMN IF NOT EXISTS data_cadastro TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+DELIMITER $$
 
-ALTER TABLE tutores
-    MODIFY COLUMN nome VARCHAR(150) NOT NULL;
+CREATE PROCEDURE sp_unifica_animais_cadastro()
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = DATABASE() AND table_name = 'animais'
+                 AND column_name = 'Animalid') THEN
+        ALTER TABLE animais CHANGE COLUMN Animalid id INT NOT NULL AUTO_INCREMENT;
+    END IF;
 
--- Mantem a validacao de CPF duplicado usada por cadastro_tutor.php.
-ALTER TABLE tutores
-    ADD UNIQUE INDEX IF NOT EXISTS uq_tutores_cpf (cpf);
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = DATABASE() AND table_name = 'animais'
+                 AND column_name = 'Nome') THEN
+        ALTER TABLE animais CHANGE COLUMN Nome nome VARCHAR(100) NOT NULL;
+    END IF;
 
--- Animais -------------------------------------------------------------------
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = DATABASE() AND table_name = 'animais'
+                 AND column_name = 'Especie') THEN
+        ALTER TABLE animais CHANGE COLUMN Especie especie VARCHAR(50) NOT NULL;
+    END IF;
 
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = DATABASE() AND table_name = 'animais'
+                 AND column_name = 'Raca') THEN
+        ALTER TABLE animais CHANGE COLUMN Raca raca VARCHAR(100) NULL;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = DATABASE() AND table_name = 'animais'
+                 AND column_name = 'Sexo') THEN
+        ALTER TABLE animais CHANGE COLUMN Sexo sexo VARCHAR(20) NOT NULL;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = DATABASE() AND table_name = 'animais'
+                 AND column_name = 'DataNascimento') THEN
+        ALTER TABLE animais CHANGE COLUMN DataNascimento data_nascimento DATE NULL;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = DATABASE() AND table_name = 'animais'
+                 AND column_name = 'Peso') THEN
+        ALTER TABLE animais CHANGE COLUMN Peso peso DECIMAL(6,2) NULL;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = DATABASE() AND table_name = 'animais'
+                 AND column_name = 'Cor') THEN
+        ALTER TABLE animais CHANGE COLUMN Cor cor VARCHAR(100) NULL;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = DATABASE() AND table_name = 'animais'
+                 AND column_name = 'Observacoes') THEN
+        ALTER TABLE animais CHANGE COLUMN Observacoes observacoes TEXT NULL;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = DATABASE() AND table_name = 'animais'
+                 AND column_name = 'Altura') THEN
+        ALTER TABLE animais DROP COLUMN Altura;
+    END IF;
+END$$
+
+DELIMITER ;
+
+CALL sp_unifica_animais_cadastro();
+DROP PROCEDURE sp_unifica_animais_cadastro;
+
+-- Garante as colunas que o Cadastro usa, mesmo em bancos antigos.
 ALTER TABLE animais
-    ADD COLUMN IF NOT EXISTS tutor_id INT NULL,
-    ADD COLUMN IF NOT EXISTS ativo TINYINT(1) NOT NULL DEFAULT 1,
     ADD COLUMN IF NOT EXISTS castrado VARCHAR(20) NULL,
     ADD COLUMN IF NOT EXISTS data_obito DATE NULL,
     ADD COLUMN IF NOT EXISTS data_cadastro TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
 
--- O formulario de cadastro nao exige altura, data de nascimento, peso,
--- raca nem cor; deixa esses campos opcionais sem afetar o modulo de vacinas.
+-- O formulario de cadastro nao exige raca, nascimento, peso nem cor.
 ALTER TABLE animais
-    MODIFY COLUMN Raca VARCHAR(100) NULL,
-    MODIFY COLUMN DataNascimento DATE NULL,
-    MODIFY COLUMN Peso DECIMAL(6,2) NULL,
-    MODIFY COLUMN Altura DECIMAL(5,2) NULL,
-    MODIFY COLUMN Cor VARCHAR(100) NULL;
+    MODIFY COLUMN raca VARCHAR(100) NULL,
+    MODIFY COLUMN data_nascimento DATE NULL,
+    MODIFY COLUMN peso DECIMAL(6,2) NULL,
+    MODIFY COLUMN cor VARCHAR(100) NULL;
 
--- O cadastro usa a coluna "id" e nomes de colunas em minusculo, enquanto
--- vacinas/prontuario usam "Animalid" e os nomes originais. Esta view faz a
--- ponte sem alterar a tabela animais.
-CREATE OR REPLACE VIEW animais_cadastro AS
-SELECT
-    Animalid       AS id,
-    Nome           AS nome,
-    Especie        AS especie,
-    Raca           AS raca,
-    Sexo           AS sexo,
-    DataNascimento AS data_nascimento,
-    Peso           AS peso,
-    Altura         AS altura,
-    Cor            AS cor,
-    Observacoes    AS observacoes,
-    tutor_id       AS tutor_id,
-    ativo          AS ativo,
-    castrado       AS castrado,
-    data_obito     AS data_obito,
-    data_cadastro  AS data_cadastro
-FROM animais;
+-- A view usada durante a compatibilizacao intermediaria nao e mais necessaria.
+DROP VIEW IF EXISTS animais_cadastro;

@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS pagamentos (
     INDEX idx_pagamentos_status (status),
     INDEX idx_pagamentos_animal (animal_id),
     CONSTRAINT fk_pag_animal
-        FOREIGN KEY (animal_id) REFERENCES animais (Animalid)
+        FOREIGN KEY (animal_id) REFERENCES animais (id)
         ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

@@ -80,12 +80,12 @@ $sql = 'SELECT va.id AS Aplicacaoid,
                va.pago AS Pago,
                CASE WHEN va.valor > 0 THEN va.valor ELSE ROUND(v.Valor * va.dose, 2) END AS Valor,
                va.pagamento_id AS Pagamentoid,
-               an.Nome AS Animal,
-               an.Especie,
+               an.nome AS Animal,
+               an.especie AS Especie,
                pg.data_pagamento AS DataPagamento
           FROM vacinas_aplicadas va
           JOIN vacinas v ON v.Vacinaid = va.vacina_id
-          LEFT JOIN animais an ON an.Animalid = va.animal_id
+          LEFT JOIN animais an ON an.id = va.animal_id
           LEFT JOIN pagamentos pg ON pg.id = va.pagamento_id AND pg.status = \'pago\'
          WHERE ' . implode(' AND ', $condicoes) . '
          ORDER BY va.data_aplicacao DESC, va.id DESC';

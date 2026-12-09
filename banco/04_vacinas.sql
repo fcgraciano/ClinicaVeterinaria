@@ -15,15 +15,22 @@
 --  INTEGRAÇÃO COM OS OUTROS MÓDULOS:
 --  O banco é compartilhado entre os grupos. Na prática, as
 --  tabelas "animais" e "vacinas" já existem com estas chaves:
---      animais(Animalid INT, Nome, Especie, ...)
+--      animais(id INT, nome, especie, ...)  (cadastro em 01_cadastro.sql)
 --      vacinas(Vacinaid INT, TipoVacina, DataValidade, ...)
 --  Por isso vacinas_aplicadas usa animal_id INT e vacina_id INT
---  (sem UNSIGNED), apontando para Animalid e Vacinaid.
+--  (sem UNSIGNED), apontando para animais.id e vacinas.Vacinaid.
 --
 --  O vínculo do animal com o tutor é a coluna animais.tutor_id.
 --  Se ela ainda não existir, este script a cria (nullable) e
 --  adiciona a chave estrangeira para tutores. Sem tutor_id não
 --  é possível descobrir o dono e nenhuma notificação é gerada.
+--
+--  BANCOS ANTIGOS: se o seu patas_db foi criado antes desta
+--  unificação, rode primeiro:
+--      banco/07_cadastro_compat.sql   (colunas de animais)
+--      banco/08_pagamentos_compat.sql (colunas de pagamentos)
+--  e depois este arquivo. Bancos novos (00_criar_banco.sql atual)
+--  já vêm no formato correto.
 --
 --  O Event apenas CRIA as notificações na tabela notificacoes.
 --  O envio dos e-mails é feito por vacinas/notificar.php, que
@@ -44,40 +51,47 @@ SET GLOBAL event_scheduler = ON;
 
 -- ------------------------------------------------------------
 -- 1) TABELAS COMPARTILHADAS
---    CREATE TABLE IF NOT EXISTS não altera tabelas que já
---    existem; abaixo também garantimos as colunas que o módulo
---    de vacinas precisa (tutor_id e ativo em animais).
+--    O cadastro oficial de tutores e animais pertence ao modulo
+--    de Cadastro (01_cadastro.sql). Mantemos aqui a mesma
+--    estrutura apenas para o script funcionar sozinho; se as
+--    tabelas ja existirem, o CREATE abaixo nao altera nada.
 -- ------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS tutores (
-    -- INT (sem UNSIGNED) para casar com tutores.id criado por 01_cadastro.sql.
-    id        INT NOT NULL AUTO_INCREMENT,
-    nome      VARCHAR(120) NOT NULL,
-    email     VARCHAR(150) NULL,
-    telefone  VARCHAR(30)  NULL,
-    ativo     TINYINT(1)   NOT NULL DEFAULT 1,
-    PRIMARY KEY (id)
+    id            INT AUTO_INCREMENT PRIMARY KEY,
+    nome          VARCHAR(150) NOT NULL,
+    cpf           VARCHAR(14) NOT NULL UNIQUE,
+    telefone      VARCHAR(20) NOT NULL,
+    email         VARCHAR(150),
+    cep           VARCHAR(9),
+    logradouro    VARCHAR(150),
+    numero        VARCHAR(20),
+    bairro        VARCHAR(100),
+    cidade        VARCHAR(100),
+    estado        CHAR(2),
+    complemento   VARCHAR(150),
+    observacoes   TEXT,
+    data_cadastro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Estrutura usada pelo módulo de Cadastro/Prontuário.
--- Inclui tutor_id e ativo, que são o que o módulo de vacinas usa.
+-- Mesma estrutura de 01_cadastro.sql (registro unico de animais).
 CREATE TABLE IF NOT EXISTS animais (
-    Animalid       INT NOT NULL AUTO_INCREMENT,
-    Nome           VARCHAR(100) NOT NULL,
-    Especie        VARCHAR(100) NOT NULL,
-    Raca           VARCHAR(100) NOT NULL,
-    Sexo           VARCHAR(10)  NOT NULL,
-    DataNascimento DATE NOT NULL,
-    Peso           DECIMAL(5,2) NOT NULL,
-    Altura         DECIMAL(5,2) NOT NULL,
-    Cor            VARCHAR(50)  NOT NULL,
-    Observacoes    TEXT NULL,
-    tutor_id       INT NULL,
-    ativo          TINYINT(1) NOT NULL DEFAULT 1,
-    PRIMARY KEY (Animalid),
-    KEY idx_animais_tutor (tutor_id),
-    CONSTRAINT fk_animais_tutor
+    id              INT AUTO_INCREMENT PRIMARY KEY,
+    tutor_id        INT NOT NULL,
+    nome            VARCHAR(100) NOT NULL,
+    especie         VARCHAR(50) NOT NULL,
+    raca            VARCHAR(100),
+    sexo            VARCHAR(20) NOT NULL,
+    data_nascimento DATE,
+    peso            DECIMAL(6,2),
+    cor             VARCHAR(100),
+    castrado        VARCHAR(20),
+    observacoes     TEXT,
+    ativo           TINYINT(1) NOT NULL DEFAULT 1,
+    data_cadastro   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    data_obito      DATE DEFAULT NULL,
+    CONSTRAINT fk_animais_tutores
         FOREIGN KEY (tutor_id) REFERENCES tutores (id)
-        ON DELETE SET NULL
+        ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Estrutura usada pelo módulo de Estoque (lote de vacinas).
@@ -113,7 +127,7 @@ CREATE TABLE IF NOT EXISTS pagamentos (
     INDEX idx_pagamentos_status (status),
     INDEX idx_pagamentos_animal (animal_id),
     CONSTRAINT fk_pag_animal
-        FOREIGN KEY (animal_id) REFERENCES animais (Animalid)
+        FOREIGN KEY (animal_id) REFERENCES animais (id)
         ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -123,20 +137,21 @@ ALTER TABLE animais
     ADD COLUMN IF NOT EXISTS tutor_id INT NULL,
     ADD COLUMN IF NOT EXISTS ativo TINYINT(1) NOT NULL DEFAULT 1;
 
--- Adiciona a FK de tutor_id apenas se ela ainda não existir
+-- Adiciona a FK de tutor_id apenas se ainda não existir
 -- (assim o script pode ser executado mais de uma vez).
 SET @tem_fk_tutor := (
     SELECT COUNT(*)
-    FROM information_schema.table_constraints
+    FROM information_schema.key_column_usage
     WHERE constraint_schema = DATABASE()
       AND table_name = 'animais'
-      AND constraint_name = 'fk_animais_tutor'
+      AND column_name = 'tutor_id'
+      AND referenced_table_name = 'tutores'
 );
 SET @sql_fk_tutor := IF(
     @tem_fk_tutor = 0,
-    'ALTER TABLE animais ADD CONSTRAINT fk_animais_tutor
+    'ALTER TABLE animais ADD CONSTRAINT fk_animais_tutores
         FOREIGN KEY (tutor_id) REFERENCES tutores (id)
-        ON DELETE SET NULL',
+        ON DELETE RESTRICT ON UPDATE CASCADE',
     'SELECT 1'
 );
 PREPARE stmt_fk_tutor FROM @sql_fk_tutor;
@@ -171,7 +186,7 @@ CREATE TABLE IF NOT EXISTS vacinas_aplicadas (
     KEY idx_va_proxima_dose (data_proxima_dose, status),
     KEY idx_va_pagamento (pagamento_id),
     CONSTRAINT fk_va_animal
-        FOREIGN KEY (animal_id) REFERENCES animais (Animalid)
+        FOREIGN KEY (animal_id) REFERENCES animais (id)
         ON DELETE CASCADE,
     CONSTRAINT fk_va_vacina
         FOREIGN KEY (vacina_id) REFERENCES vacinas (Vacinaid)
@@ -202,7 +217,7 @@ CREATE TABLE IF NOT EXISTS notificacoes (
     KEY idx_notif_status (status, data_agendada),
     KEY idx_notif_tutor (tutor_id),
     CONSTRAINT fk_notif_animal
-        FOREIGN KEY (animal_id) REFERENCES animais (Animalid)
+        FOREIGN KEY (animal_id) REFERENCES animais (id)
         ON DELETE CASCADE,
     CONSTRAINT fk_notif_tutor
         FOREIGN KEY (tutor_id) REFERENCES tutores (id)
@@ -221,9 +236,9 @@ CREATE TABLE IF NOT EXISTS notificacoes (
 CREATE OR REPLACE VIEW vw_vacinas_a_vencer AS
 SELECT
     va.id                                   AS vacina_aplicada_id,
-    a.Animalid                              AS animal_id,
-    a.Nome                                  AS animal,
-    a.Especie                               AS especie,
+    a.id                                    AS animal_id,
+    a.nome                                  AS animal,
+    a.especie                               AS especie,
     t.id                                    AS tutor_id,
     t.nome                                  AS tutor,
     t.email                                 AS tutor_email,
@@ -240,12 +255,13 @@ SELECT
         ELSE 'em_dia'
     END                                     AS situacao
 FROM vacinas_aplicadas va
-JOIN animais  a ON a.Animalid = va.animal_id
+JOIN animais  a ON a.id = va.animal_id
 LEFT JOIN tutores t ON t.id = a.tutor_id AND t.ativo = 1
 JOIN vacinas  v ON v.Vacinaid = va.vacina_id
 WHERE va.status = 'ativa'
   AND va.data_proxima_dose IS NOT NULL
-  AND a.ativo = 1;
+  AND a.ativo = 1
+  AND a.data_obito IS NULL;
 
 -- ------------------------------------------------------------
 -- 4) PROCEDURE: GERA AS NOTIFICAÇÕES
@@ -269,14 +285,14 @@ BEGIN
         (animal_id, tutor_id, vacina_aplicada_id, tipo, canal,
          mensagem, status, data_agendada)
     SELECT
-        a.Animalid,
+        a.id,
         t.id,
         va.id,
         'lembrete_vacina',
         'email',
         CONCAT(
             'Olá, ', t.nome, '! A vacina ', v.TipoVacina,
-            ' do animal ', a.Nome,
+            ' do animal ', a.nome,
             CASE
                 WHEN va.data_proxima_dose < CURDATE() THEN
                     CONCAT(' venceu em ',
@@ -296,13 +312,14 @@ BEGIN
         'pendente',
         CURDATE()
     FROM vacinas_aplicadas va
-    JOIN animais a ON a.Animalid = va.animal_id
+    JOIN animais a ON a.id = va.animal_id
     JOIN tutores t ON t.id       = a.tutor_id
     JOIN vacinas v ON v.Vacinaid = va.vacina_id
     WHERE va.status = 'ativa'
       AND va.data_proxima_dose IS NOT NULL
       AND va.data_proxima_dose <= DATE_ADD(CURDATE(), INTERVAL v_dias DAY)
       AND a.ativo = 1
+      AND a.data_obito IS NULL
       AND t.ativo = 1
       AND t.email IS NOT NULL
       AND t.email <> ''
@@ -344,7 +361,7 @@ DO
 -- SHOW VARIABLES LIKE 'event_scheduler';
 
 -- Ver se o animal está ligado a um tutor (sem isso não há aviso):
--- SELECT Animalid, Nome, tutor_id, ativo FROM animais;
+-- SELECT id, nome, tutor_id, ativo, data_obito FROM animais;
 
 -- ------------------------------------------------------------
 -- 7) COMPATIBILIDADE COM BANCOS JÁ CRIADOS
