@@ -1,4 +1,8 @@
-<?php include '../includes/cabecalho.php'; ?>
+<?php
+require_once __DIR__ . '/../includes/autenticacao.php';
+exigir_login();
+include '../includes/cabecalho.php';
+?>
 
 <div class="boas-vindas">
     <h1>Bem-vindo à Patas & Cia</h1>
@@ -40,7 +44,7 @@
     </div>
 
     <div class="col-6 col-lg-3">
-        <a href="../vacinas/index.php" class="card card-modulo h-100 text-decoration-none">
+        <a href="../vacinas1/index.php" class="card card-modulo h-100 text-decoration-none">
             <div class="card-body">
                 <i class="bi bi-shield-plus"></i>
                 <h3 class="h6 mt-2 text-dark">Vacinas</h3>
