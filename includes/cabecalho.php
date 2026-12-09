@@ -40,12 +40,12 @@ $base = $base ?? '../';
                     <a class="nav-link" href="<?= $base ?>inicio/index.php">Início</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" href="<?= $base ?>vacinas1/index.php">Vacinas</a>
+                    <a class="nav-link" href="<?= $base ?>vacinas/index.php">Vacinas</a>
                 </li>
 
                 <?php if (isset($_SESSION['usuario_nome'])): ?>
                 <li class="nav-item"><span class="nav-link">Olá, <?php echo htmlspecialchars($_SESSION['usuario_nome'], ENT_QUOTES, 'UTF-8'); ?></span></li>
-                <li class="nav-item"><a class="nav-link" href="../Usuarios/Sair.php">Sair</a></li>
+                <li class="nav-item"><a class="nav-link" href="<?= $base ?>Usuarios/Sair.php">Sair</a></li>
                 <?php endif; ?>
 
               

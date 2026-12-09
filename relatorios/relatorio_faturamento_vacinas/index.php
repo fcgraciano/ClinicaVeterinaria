@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../../includes/autenticacao.php';
+exigir_login();
 $base = '../../';
 include __DIR__ . '/../../includes/cabecalho.php';
 include __DIR__ . '/../../includes/conexao.php';
@@ -33,54 +35,60 @@ if ($dataInicio !== '' && $dataFim !== '' && $dataInicio > $dataFim) {
 $vacinasFiltro = mysqli_fetch_all(
     mysqli_query(
         $conexao,
-        'SELECT DISTINCT TipoVacina
-           FROM vacinas_aplicacadas
-          ORDER BY TipoVacina'
+        "SELECT DISTINCT v.TipoVacina
+           FROM vacinas_aplicadas va
+           JOIN vacinas v ON v.Vacinaid = va.vacina_id
+          WHERE va.status = 'ativa'
+          ORDER BY v.TipoVacina"
     ),
     MYSQLI_ASSOC
 );
 
-$condicoes = [];
+$condicoes = ["va.status = 'ativa'"];
 $parametros = [];
 $tiposParametros = '';
 
 if ($dataInicio !== '') {
-    $condicoes[] = 'ap.DataAplicacao >= ?';
+    $condicoes[] = 'va.data_aplicacao >= ?';
     $parametros[] = $dataInicio;
     $tiposParametros .= 's';
 }
 
 if ($dataFim !== '') {
-    $condicoes[] = 'ap.DataAplicacao <= ?';
+    $condicoes[] = 'va.data_aplicacao <= ?';
     $parametros[] = $dataFim;
     $tiposParametros .= 's';
 }
 
 if ($status === 'pago') {
-    $condicoes[] = 'ap.Pago = 1';
+    $condicoes[] = 'va.pago = 1';
 } elseif ($status === 'nao_pago') {
-    $condicoes[] = 'ap.Pago = 0';
+    $condicoes[] = 'va.pago = 0';
 }
 
 if ($tipoVacina !== '') {
-    $condicoes[] = 'ap.TipoVacina = ?';
+    $condicoes[] = 'v.TipoVacina = ?';
     $parametros[] = $tipoVacina;
     $tiposParametros .= 's';
 }
 
-$sql = 'SELECT ap.Aplicacaoid, ap.DataAplicacao, ap.Retorno, ap.dose,
-               ap.TipoVacina, ap.Pago, ap.Valor, ap.Pagamentoid,
-               an.Nome AS Animal, an.Especie,
-               pg.DataPagamento
-          FROM vacinas_aplicacadas ap
-          LEFT JOIN animais an ON an.Animalid = ap.Animalid
-          LEFT JOIN pagamentos pg ON pg.Pagamentoid = ap.Pagamentoid';
-
-if (count($condicoes) > 0) {
-    $sql .= ' WHERE ' . implode(' AND ', $condicoes);
-}
-
-$sql .= ' ORDER BY ap.DataAplicacao DESC, ap.Aplicacaoid DESC';
+$sql = 'SELECT va.id AS Aplicacaoid,
+               va.data_aplicacao AS DataAplicacao,
+               va.data_proxima_dose AS Retorno,
+               va.dose,
+               v.TipoVacina,
+               va.pago AS Pago,
+               CASE WHEN va.valor > 0 THEN va.valor ELSE ROUND(v.Valor * va.dose, 2) END AS Valor,
+               va.pagamento_id AS Pagamentoid,
+               an.nome AS Animal,
+               an.especie AS Especie,
+               pg.data_pagamento AS DataPagamento
+          FROM vacinas_aplicadas va
+          JOIN vacinas v ON v.Vacinaid = va.vacina_id
+          LEFT JOIN animais an ON an.id = va.animal_id
+          LEFT JOIN pagamentos pg ON pg.id = va.pagamento_id AND pg.status = \'pago\'
+         WHERE ' . implode(' AND ', $condicoes) . '
+         ORDER BY va.data_aplicacao DESC, va.id DESC';
 
 if (count($parametros) > 0) {
     $stmt = mysqli_prepare($conexao, $sql);
@@ -149,7 +157,7 @@ uasort($resumoPorVacina, function ($a, $b) {
             Receitas de imunização, valores recebidos e pagamentos em aberto
         </p>
     </div>
-    <a href="../index.php" class="btn btn-outline-secondary btn-sm">
+    <a href="../../vacinas/index.php" class="btn btn-outline-secondary btn-sm">
         <i class="bi bi-arrow-left"></i> Voltar
     </a>
 </div>

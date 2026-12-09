@@ -15,15 +15,20 @@
 --  INTEGRAÇÃO COM OS OUTROS MÓDULOS:
 --  O banco é compartilhado entre os grupos. Na prática, as
 --  tabelas "animais" e "vacinas" já existem com estas chaves:
---      animais(Animalid INT, Nome, Especie, ...)
+--      animais(id INT, nome, especie, ...)  (cadastro em 01_cadastro.sql)
 --      vacinas(Vacinaid INT, TipoVacina, DataValidade, ...)
 --  Por isso vacinas_aplicadas usa animal_id INT e vacina_id INT
---  (sem UNSIGNED), apontando para Animalid e Vacinaid.
+--  (sem UNSIGNED), apontando para a chave do animal (id ou
+--  Animalid) e para vacinas.Vacinaid.
 --
 --  O vínculo do animal com o tutor é a coluna animais.tutor_id.
 --  Se ela ainda não existir, este script a cria (nullable) e
 --  adiciona a chave estrangeira para tutores. Sem tutor_id não
 --  é possível descobrir o dono e nenhuma notificação é gerada.
+--
+--  BANCOS ANTIGOS: este arquivo também aceita animais com Animalid.
+--  Se pagamentos ainda estiver no formato antigo, rode primeiro
+--  banco/08_pagamentos_compat.sql.
 --
 --  O Event apenas CRIA as notificações na tabela notificacoes.
 --  O envio dos e-mails é feito por vacinas/notificar.php, que
@@ -44,39 +49,47 @@ SET GLOBAL event_scheduler = ON;
 
 -- ------------------------------------------------------------
 -- 1) TABELAS COMPARTILHADAS
---    CREATE TABLE IF NOT EXISTS não altera tabelas que já
---    existem; abaixo também garantimos as colunas que o módulo
---    de vacinas precisa (tutor_id e ativo em animais).
+--    O cadastro oficial de tutores e animais pertence ao modulo
+--    de Cadastro (01_cadastro.sql). Mantemos aqui a mesma
+--    estrutura apenas para o script funcionar sozinho; se as
+--    tabelas ja existirem, o CREATE abaixo nao altera nada.
 -- ------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS tutores (
-    id        INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    nome      VARCHAR(120) NOT NULL,
-    email     VARCHAR(150) NULL,
-    telefone  VARCHAR(30)  NULL,
-    ativo     TINYINT(1)   NOT NULL DEFAULT 1,
-    PRIMARY KEY (id)
+    id            INT AUTO_INCREMENT PRIMARY KEY,
+    nome          VARCHAR(150) NOT NULL,
+    cpf           VARCHAR(14) NOT NULL UNIQUE,
+    telefone      VARCHAR(20) NOT NULL,
+    email         VARCHAR(150),
+    cep           VARCHAR(9),
+    logradouro    VARCHAR(150),
+    numero        VARCHAR(20),
+    bairro        VARCHAR(100),
+    cidade        VARCHAR(100),
+    estado        CHAR(2),
+    complemento   VARCHAR(150),
+    observacoes   TEXT,
+    data_cadastro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Estrutura usada pelo módulo de Cadastro/Prontuário.
--- Inclui tutor_id e ativo, que são o que o módulo de vacinas usa.
+-- Mesma estrutura de 01_cadastro.sql (registro unico de animais).
 CREATE TABLE IF NOT EXISTS animais (
-    Animalid       INT NOT NULL AUTO_INCREMENT,
-    Nome           VARCHAR(100) NOT NULL,
-    Especie        VARCHAR(100) NOT NULL,
-    Raca           VARCHAR(100) NOT NULL,
-    Sexo           VARCHAR(10)  NOT NULL,
-    DataNascimento DATE NOT NULL,
-    Peso           DECIMAL(5,2) NOT NULL,
-    Altura         DECIMAL(5,2) NOT NULL,
-    Cor            VARCHAR(50)  NOT NULL,
-    Observacoes    TEXT NULL,
-    tutor_id       INT UNSIGNED NULL,
-    ativo          TINYINT(1) NOT NULL DEFAULT 1,
-    PRIMARY KEY (Animalid),
-    KEY idx_animais_tutor (tutor_id),
-    CONSTRAINT fk_animais_tutor
+    id              INT AUTO_INCREMENT PRIMARY KEY,
+    tutor_id        INT NOT NULL,
+    nome            VARCHAR(100) NOT NULL,
+    especie         VARCHAR(50) NOT NULL,
+    raca            VARCHAR(100),
+    sexo            VARCHAR(20) NOT NULL,
+    data_nascimento DATE,
+    peso            DECIMAL(6,2),
+    cor             VARCHAR(100),
+    castrado        VARCHAR(20),
+    observacoes     TEXT,
+    ativo           TINYINT(1) NOT NULL DEFAULT 1,
+    data_cadastro   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    data_obito      DATE DEFAULT NULL,
+    CONSTRAINT fk_animais_tutores
         FOREIGN KEY (tutor_id) REFERENCES tutores (id)
-        ON DELETE SET NULL
+        ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Estrutura usada pelo módulo de Estoque (lote de vacinas).
@@ -90,26 +103,63 @@ CREATE TABLE IF NOT EXISTS vacinas (
     PRIMARY KEY (Vacinaid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Garante que Valor existe caso vacinas tenha sido criada antes.
+ALTER TABLE vacinas
+    ADD COLUMN IF NOT EXISTS Valor DECIMAL(10,2) NOT NULL DEFAULT 0.00 AFTER QuantidadeLote;
+
+-- Usa a chave existente sem renomear a coluna do cadastro.
+SET @chave_animal := IF(EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'animais' AND column_name = 'id'
+), 'id', 'Animalid');
+
+-- Pagamentos unificados do módulo Financeiro (vinculados às aplicações pagas).
+CREATE TABLE IF NOT EXISTS pagamentos (
+    id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    descricao       VARCHAR(150) NOT NULL DEFAULT '',
+    categoria       VARCHAR(60)  NOT NULL DEFAULT 'Geral',
+    valor           DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    data_pagamento  DATE NOT NULL,
+    animal_id       INT NULL,
+    status          ENUM('pago', 'anulado') NOT NULL DEFAULT 'pago',
+    motivo_anulacao VARCHAR(255) NULL,
+    anulado_em      DATETIME NULL,
+    criado_em       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    INDEX idx_pagamentos_data (data_pagamento),
+    INDEX idx_pagamentos_categoria (categoria),
+    INDEX idx_pagamentos_status (status),
+    INDEX idx_pagamentos_animal (animal_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+EXECUTE IMMEDIATE CONCAT(
+    'ALTER TABLE pagamentos ADD CONSTRAINT fk_pag_animal
+     FOREIGN KEY IF NOT EXISTS fk_pag_animal (animal_id) REFERENCES animais (',
+    @chave_animal, ') ON DELETE SET NULL'
+);
+
 -- Se as tabelas já existiam sem estas colunas, adiciona agora.
 -- ADD COLUMN IF NOT EXISTS é suportado pelo MariaDB 10.x (XAMPP).
 ALTER TABLE animais
-    ADD COLUMN IF NOT EXISTS tutor_id INT UNSIGNED NULL,
-    ADD COLUMN IF NOT EXISTS ativo TINYINT(1) NOT NULL DEFAULT 1;
+    ADD COLUMN IF NOT EXISTS tutor_id INT NULL,
+    ADD COLUMN IF NOT EXISTS ativo TINYINT(1) NOT NULL DEFAULT 1,
+    ADD COLUMN IF NOT EXISTS data_obito DATE NULL;
 
--- Adiciona a FK de tutor_id apenas se ela ainda não existir
+-- Adiciona a FK de tutor_id apenas se ainda não existir
 -- (assim o script pode ser executado mais de uma vez).
 SET @tem_fk_tutor := (
     SELECT COUNT(*)
-    FROM information_schema.table_constraints
+    FROM information_schema.key_column_usage
     WHERE constraint_schema = DATABASE()
       AND table_name = 'animais'
-      AND constraint_name = 'fk_animais_tutor'
+      AND column_name = 'tutor_id'
+      AND referenced_table_name = 'tutores'
 );
 SET @sql_fk_tutor := IF(
     @tem_fk_tutor = 0,
-    'ALTER TABLE animais ADD CONSTRAINT fk_animais_tutor
+    'ALTER TABLE animais ADD CONSTRAINT fk_animais_tutores
         FOREIGN KEY (tutor_id) REFERENCES tutores (id)
-        ON DELETE SET NULL',
+        ON DELETE RESTRICT ON UPDATE CASCADE',
     'SELECT 1'
 );
 PREPARE stmt_fk_tutor FROM @sql_fk_tutor;
@@ -126,23 +176,36 @@ CREATE TABLE IF NOT EXISTS vacinas_aplicadas (
     id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
     animal_id         INT NOT NULL,
     vacina_id         INT NOT NULL,
+    dose              INT NOT NULL DEFAULT 1,
     data_aplicacao    DATE NOT NULL,
+    triagem           VARCHAR(120) NULL,
+    peso              DECIMAL(5,2) NULL,
     data_proxima_dose DATE NULL,
     lote              VARCHAR(50)  NULL,
     veterinario       VARCHAR(120) NULL,
     observacoes       TEXT         NULL,
+    pago              TINYINT(1)   NOT NULL DEFAULT 0,
+    valor             DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    pagamento_id      INT UNSIGNED NULL,
     status            ENUM('ativa','cancelada') NOT NULL DEFAULT 'ativa',
     criado_em         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_va_animal (animal_id),
     KEY idx_va_proxima_dose (data_proxima_dose, status),
-    CONSTRAINT fk_va_animal
-        FOREIGN KEY (animal_id) REFERENCES animais (Animalid)
-        ON DELETE CASCADE,
+    KEY idx_va_pagamento (pagamento_id),
     CONSTRAINT fk_va_vacina
         FOREIGN KEY (vacina_id) REFERENCES vacinas (Vacinaid)
-        ON DELETE RESTRICT
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_va_pagamento
+        FOREIGN KEY (pagamento_id) REFERENCES pagamentos (id)
+        ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+EXECUTE IMMEDIATE CONCAT(
+    'ALTER TABLE vacinas_aplicadas ADD CONSTRAINT fk_va_animal
+     FOREIGN KEY IF NOT EXISTS fk_va_animal (animal_id) REFERENCES animais (',
+    @chave_animal, ') ON DELETE CASCADE'
+);
 
 -- Notificações geradas para os tutores.
 -- A chave única evita que a rotina diária crie o mesmo lembrete
@@ -150,7 +213,7 @@ CREATE TABLE IF NOT EXISTS vacinas_aplicadas (
 CREATE TABLE IF NOT EXISTS notificacoes (
     id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
     animal_id          INT NOT NULL,
-    tutor_id           INT UNSIGNED NOT NULL,
+    tutor_id           INT NOT NULL,
     vacina_aplicada_id INT UNSIGNED NOT NULL,
     tipo               VARCHAR(40) NOT NULL DEFAULT 'lembrete_vacina',
     canal              ENUM('email','whatsapp','sms','sistema') NOT NULL DEFAULT 'email',
@@ -164,9 +227,6 @@ CREATE TABLE IF NOT EXISTS notificacoes (
     UNIQUE KEY uq_notificacao_dose (vacina_aplicada_id, tipo, canal),
     KEY idx_notif_status (status, data_agendada),
     KEY idx_notif_tutor (tutor_id),
-    CONSTRAINT fk_notif_animal
-        FOREIGN KEY (animal_id) REFERENCES animais (Animalid)
-        ON DELETE CASCADE,
     CONSTRAINT fk_notif_tutor
         FOREIGN KEY (tutor_id) REFERENCES tutores (id)
         ON DELETE CASCADE,
@@ -175,18 +235,25 @@ CREATE TABLE IF NOT EXISTS notificacoes (
         ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+EXECUTE IMMEDIATE CONCAT(
+    'ALTER TABLE notificacoes ADD CONSTRAINT fk_notif_animal
+     FOREIGN KEY IF NOT EXISTS fk_notif_animal (animal_id) REFERENCES animais (',
+    @chave_animal, ') ON DELETE CASCADE'
+);
+
 -- ------------------------------------------------------------
 -- 3) VIEW: VACINAS A VENCER
 --    Consulta pronta. Ex.: WHERE dias_para_vencer <= 30
 --    dias_para_vencer < 0  -> já venceu
 --    dias_para_vencer = 0  -> vence hoje
 -- ------------------------------------------------------------
-CREATE OR REPLACE VIEW vw_vacinas_a_vencer AS
+EXECUTE IMMEDIATE CONCAT(
+'CREATE OR REPLACE VIEW vw_vacinas_a_vencer AS
 SELECT
     va.id                                   AS vacina_aplicada_id,
-    a.Animalid                              AS animal_id,
-    a.Nome                                  AS animal,
-    a.Especie                               AS especie,
+    va.animal_id                            AS animal_id,
+    a.nome                                  AS animal,
+    a.especie                               AS especie,
     t.id                                    AS tutor_id,
     t.nome                                  AS tutor,
     t.email                                 AS tutor_email,
@@ -197,19 +264,20 @@ SELECT
     va.data_proxima_dose                    AS data_proxima_dose,
     DATEDIFF(va.data_proxima_dose, CURDATE()) AS dias_para_vencer,
     CASE
-        WHEN va.data_proxima_dose < CURDATE()               THEN 'vencida'
-        WHEN DATEDIFF(va.data_proxima_dose, CURDATE()) <= 7  THEN 'vence_em_breve'
-        WHEN DATEDIFF(va.data_proxima_dose, CURDATE()) <= 30 THEN 'a_vencer'
-        ELSE 'em_dia'
+        WHEN va.data_proxima_dose < CURDATE()               THEN ''vencida''
+        WHEN DATEDIFF(va.data_proxima_dose, CURDATE()) <= 7  THEN ''vence_em_breve''
+        WHEN DATEDIFF(va.data_proxima_dose, CURDATE()) <= 30 THEN ''a_vencer''
+        ELSE ''em_dia''
     END                                     AS situacao
 FROM vacinas_aplicadas va
-JOIN animais  a ON a.Animalid = va.animal_id
-JOIN tutores  t ON t.id       = a.tutor_id
+JOIN animais  a ON a.', @chave_animal, ' = va.animal_id
+LEFT JOIN tutores t ON t.id = a.tutor_id
 JOIN vacinas  v ON v.Vacinaid = va.vacina_id
-WHERE va.status = 'ativa'
+WHERE va.status = ''ativa''
   AND va.data_proxima_dose IS NOT NULL
   AND a.ativo = 1
-  AND t.ativo = 1;
+  AND a.data_obito IS NULL'
+);
 
 -- ------------------------------------------------------------
 -- 4) PROCEDURE: GERA AS NOTIFICAÇÕES
@@ -233,44 +301,35 @@ BEGIN
         (animal_id, tutor_id, vacina_aplicada_id, tipo, canal,
          mensagem, status, data_agendada)
     SELECT
-        a.Animalid,
-        t.id,
-        va.id,
+        vw.animal_id,
+        vw.tutor_id,
+        vw.vacina_aplicada_id,
         'lembrete_vacina',
         'email',
         CONCAT(
-            'Olá, ', t.nome, '! A vacina ', v.TipoVacina,
-            ' do animal ', a.Nome,
+            'Olá, ', vw.tutor, '! A vacina ', vw.vacina,
+            ' do animal ', vw.animal,
             CASE
-                WHEN va.data_proxima_dose < CURDATE() THEN
+                WHEN vw.data_proxima_dose < CURDATE() THEN
                     CONCAT(' venceu em ',
-                           DATE_FORMAT(va.data_proxima_dose, '%d/%m/%Y'),
-                           ' (há ', ABS(DATEDIFF(va.data_proxima_dose, CURDATE())),
+                           DATE_FORMAT(vw.data_proxima_dose, '%d/%m/%Y'),
+                           ' (há ', ABS(DATEDIFF(vw.data_proxima_dose, CURDATE())),
                            ' dia(s)).')
-                WHEN va.data_proxima_dose = CURDATE() THEN
+                WHEN vw.data_proxima_dose = CURDATE() THEN
                     ' vence hoje.'
                 ELSE
                     CONCAT(' vence em ',
-                           DATEDIFF(va.data_proxima_dose, CURDATE()),
+                           DATEDIFF(vw.data_proxima_dose, CURDATE()),
                            ' dia(s), em ',
-                           DATE_FORMAT(va.data_proxima_dose, '%d/%m/%Y'), '.')
+                           DATE_FORMAT(vw.data_proxima_dose, '%d/%m/%Y'), '.')
             END,
             ' Por favor, entre em contato para agendar a aplicação.'
         ),
         'pendente',
         CURDATE()
-    FROM vacinas_aplicadas va
-    JOIN animais a ON a.Animalid = va.animal_id
-    JOIN tutores t ON t.id       = a.tutor_id
-    JOIN vacinas v ON v.Vacinaid = va.vacina_id
-    WHERE va.status = 'ativa'
-      AND va.data_proxima_dose IS NOT NULL
-      AND va.data_proxima_dose <= DATE_ADD(CURDATE(), INTERVAL v_dias DAY)
-      AND a.ativo = 1
-      AND t.ativo = 1
-      AND t.email IS NOT NULL
-      AND t.email <> ''
-      AND t.email LIKE '%@%';
+    FROM vw_vacinas_a_vencer vw
+    WHERE vw.data_proxima_dose <= DATE_ADD(CURDATE(), INTERVAL v_dias DAY)
+      AND vw.tutor_email LIKE '%@%';
 END$$
 
 DELIMITER ;
@@ -308,4 +367,51 @@ DO
 -- SHOW VARIABLES LIKE 'event_scheduler';
 
 -- Ver se o animal está ligado a um tutor (sem isso não há aviso):
--- SELECT Animalid, Nome, tutor_id, ativo FROM animais;
+-- SELECT id, nome, tutor_id, ativo, data_obito FROM animais;
+
+-- ------------------------------------------------------------
+-- 7) COMPATIBILIDADE COM BANCOS JÁ CRIADOS
+--    Adiciona as colunas unificadas (triagem, peso, dose, pago,
+--    valor, pagamento_id) e a FK de pagamento de forma idempotente.
+-- ------------------------------------------------------------
+ALTER TABLE vacinas_aplicadas
+    ADD COLUMN IF NOT EXISTS dose         INT NOT NULL DEFAULT 1 AFTER vacina_id,
+    ADD COLUMN IF NOT EXISTS triagem      VARCHAR(120) NULL AFTER data_aplicacao,
+    ADD COLUMN IF NOT EXISTS peso         DECIMAL(5,2) NULL AFTER triagem,
+    ADD COLUMN IF NOT EXISTS pago         TINYINT(1) NOT NULL DEFAULT 0 AFTER observacoes,
+    ADD COLUMN IF NOT EXISTS valor        DECIMAL(10,2) NOT NULL DEFAULT 0.00 AFTER pago,
+    ADD COLUMN IF NOT EXISTS pagamento_id INT UNSIGNED NULL AFTER valor;
+
+SET @tem_idx_va_pag := (
+    SELECT COUNT(*)
+    FROM information_schema.statistics
+    WHERE table_schema = DATABASE()
+      AND table_name = 'vacinas_aplicadas'
+      AND index_name = 'idx_va_pagamento'
+);
+SET @sql_idx_va_pag := IF(
+    @tem_idx_va_pag = 0,
+    'ALTER TABLE vacinas_aplicadas ADD KEY idx_va_pagamento (pagamento_id)',
+    'SELECT 1'
+);
+PREPARE stmt_idx_va_pag FROM @sql_idx_va_pag;
+EXECUTE stmt_idx_va_pag;
+DEALLOCATE PREPARE stmt_idx_va_pag;
+
+SET @tem_fk_va_pag := (
+    SELECT COUNT(*)
+    FROM information_schema.table_constraints
+    WHERE constraint_schema = DATABASE()
+      AND table_name = 'vacinas_aplicadas'
+      AND constraint_name = 'fk_va_pagamento'
+);
+SET @sql_fk_va_pag := IF(
+    @tem_fk_va_pag = 0,
+    'ALTER TABLE vacinas_aplicadas ADD CONSTRAINT fk_va_pagamento
+        FOREIGN KEY (pagamento_id) REFERENCES pagamentos (id)
+        ON DELETE SET NULL',
+    'SELECT 1'
+);
+PREPARE stmt_fk_va_pag FROM @sql_fk_va_pag;
+EXECUTE stmt_fk_va_pag;
+DEALLOCATE PREPARE stmt_fk_va_pag;

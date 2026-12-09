@@ -66,12 +66,12 @@ $sql = "
         n.mensagem,
         t.nome  AS tutor,
         t.email AS email,
-        a.Nome  AS animal,
+        a.nome  AS animal,
         v.TipoVacina AS vacina,
         va.data_proxima_dose
     FROM notificacoes n
     JOIN tutores           t  ON t.id      = n.tutor_id
-    JOIN animais           a  ON a.Animalid = n.animal_id
+    JOIN animais           a  ON a.id      = n.animal_id
     JOIN vacinas_aplicadas va ON va.id     = n.vacina_aplicada_id
     JOIN vacinas           v  ON v.Vacinaid = va.vacina_id
     WHERE n.status = 'pendente'
@@ -173,8 +173,12 @@ if ($ehWeb) {
 
     echo '<p class="small text-secondary">Log: '
         . htmlspecialchars(ARQUIVO_LOG) . '</p>';
+    echo '<div class="d-flex flex-wrap gap-2">';
     echo '<a class="btn btn-outline-secondary btn-sm" href="index.php">'
         . 'Voltar para Vacinas</a>';
+    echo '<a class="btn btn-outline-primary btn-sm" href="vencer.php">'
+        . 'Ver vacinas a vencer</a>';
+    echo '</div>';
 
     include __DIR__ . '/../includes/rodape.php';
 } else {

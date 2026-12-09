@@ -24,7 +24,9 @@ function data_br($data)
     if (empty($data)) {
         return '—';
     }
-    $d = DateTime::createFromFormat('Y-m-d', $data);
+    $texto = trim((string) $data);
+    $d = DateTime::createFromFormat('Y-m-d', $texto)
+        ?: DateTime::createFromFormat('Y-m-d H:i:s', $texto);
     return $d ? $d->format('d/m/Y') : $data;
 }
 
