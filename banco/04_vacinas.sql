@@ -256,7 +256,7 @@ SELECT
     END                                     AS situacao
 FROM vacinas_aplicadas va
 JOIN animais  a ON a.id = va.animal_id
-LEFT JOIN tutores t ON t.id = a.tutor_id AND t.ativo = 1
+LEFT JOIN tutores t ON t.id = a.tutor_id
 JOIN vacinas  v ON v.Vacinaid = va.vacina_id
 WHERE va.status = 'ativa'
   AND va.data_proxima_dose IS NOT NULL
@@ -320,7 +320,6 @@ BEGIN
       AND va.data_proxima_dose <= DATE_ADD(CURDATE(), INTERVAL v_dias DAY)
       AND a.ativo = 1
       AND a.data_obito IS NULL
-      AND t.ativo = 1
       AND t.email IS NOT NULL
       AND t.email <> ''
       AND t.email LIKE '%@%';
