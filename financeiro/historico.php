@@ -27,7 +27,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['anular_id']) && $esqu
         mysqli_stmt_close($stmtAnular);
 
         if ($afetadas > 0) {
-            // Se o pagamento estiver vinculado a uma vacina aplicada, volta a aplicação para não paga
             $vacinaInfo = fin_detectar_vacinas($conexao);
             if ($vacinaInfo !== null && $vacinaInfo['esquema'] === 'padrao') {
                 $stmtVac = mysqli_prepare(
@@ -61,6 +60,8 @@ $categoria  = trim((string) ($_GET['categoria'] ?? ''));
 $forma      = trim((string) ($_GET['forma_pagamento'] ?? ''));
 $status     = trim((string) ($_GET['status'] ?? ''));
 $busca      = trim((string) ($_GET['busca'] ?? ''));
+$tutorId    = (int) ($_GET['tutor_id'] ?? 0);
+$animalId   = (int) ($_GET['animal_id'] ?? 0);
 
 $consulta = fin_consultar_pagamentos($conexao, [
     'data_inicio'     => $dataInicio,
@@ -69,6 +70,8 @@ $consulta = fin_consultar_pagamentos($conexao, [
     'forma_pagamento' => $forma,
     'status'          => $status,
     'busca'           => $busca,
+    'tutor_id'        => $tutorId,
+    'animal_id'       => $animalId,
 ]);
 
 $pagamentos   = $consulta['registros'];
@@ -79,6 +82,22 @@ $qtdAnulado   = $consulta['qtd_anulado'];
 
 $categoriasDisponiveis = fin_categorias($conexao);
 $formasDisponiveis = fin_formas_pagamento();
+
+$tutoresDisponiveis = [];
+if ($esquema['tutores']) {
+    $resTut = mysqli_query($conexao, 'SELECT id, nome FROM tutores ORDER BY nome ASC');
+    if ($resTut) {
+        $tutoresDisponiveis = mysqli_fetch_all($resTut, MYSQLI_ASSOC);
+    }
+}
+
+$animaisDisponiveis = [];
+if ($esquema['animais']) {
+    $resAni = mysqli_query($conexao, 'SELECT Animalid, Nome FROM animais ORDER BY Nome ASC');
+    if ($resAni) {
+        $animaisDisponiveis = mysqli_fetch_all($resAni, MYSQLI_ASSOC);
+    }
+}
 
 include __DIR__ . '/../includes/cabecalho.php';
 fin_render_topo($conexao, 'historico', 'Histórico, Recibos e Anulações', 'Consulte pagamentos, emita comprovantes ou realize estornos');
@@ -130,6 +149,28 @@ fin_render_topo($conexao, 'historico', 'Histórico, Recibos e Anulações', 'Con
         <div class="col-md-2">
             <label class="form-label">Buscar descrição</label>
             <input type="text" name="busca" class="form-control" placeholder="Ex: Thor, V10" value="<?= h($busca) ?>">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Tutor</label>
+            <select name="tutor_id" class="form-select" <?= !$esquema['col_tutor_id'] ? 'disabled' : '' ?>>
+                <option value="0">Todos os tutores</option>
+                <?php foreach ($tutoresDisponiveis as $tut): ?>
+                    <option value="<?= (int) $tut['id'] ?>" <?= $tutorId === (int) $tut['id'] ? 'selected' : '' ?>>
+                        <?= h($tut['nome']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Animal</label>
+            <select name="animal_id" class="form-select" <?= !$esquema['col_animal_id'] ? 'disabled' : '' ?>>
+                <option value="0">Todos os animais</option>
+                <?php foreach ($animaisDisponiveis as $ani): ?>
+                    <option value="<?= (int) $ani['Animalid'] ?>" <?= $animalId === (int) $ani['Animalid'] ? 'selected' : '' ?>>
+                        <?= h($ani['Nome']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
         </div>
     </div>
     <div class="mt-3 d-flex justify-content-between flex-wrap gap-2">

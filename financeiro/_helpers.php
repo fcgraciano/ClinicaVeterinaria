@@ -214,12 +214,14 @@ function fin_consultar_pagamentos(mysqli $conexao, array $filtros): array
     $params = [];
     $types = '';
 
-    $dataInicio = trim((string) ($filtros['data_inicio'] ?? ''));
+       $dataInicio = trim((string) ($filtros['data_inicio'] ?? ''));
     $dataFim    = trim((string) ($filtros['data_fim'] ?? ''));
     $categoria  = trim((string) ($filtros['categoria'] ?? ''));
     $status     = trim((string) ($filtros['status'] ?? ''));
     $forma      = trim((string) ($filtros['forma_pagamento'] ?? ''));
     $busca      = trim((string) ($filtros['busca'] ?? ''));
+    $animalId   = (int) ($filtros['animal_id'] ?? 0);
+    $tutorId    = (int) ($filtros['tutor_id'] ?? 0);
 
     if ($dataInicio !== '' && data_valida($dataInicio)) {
         $where[]  = 'p.data_pagamento >= ?';
@@ -251,6 +253,17 @@ function fin_consultar_pagamentos(mysqli $conexao, array $filtros): array
         $params[] = '%' . $busca . '%';
         $types   .= 's';
     }
+    if ($animalId > 0 && $esquema['col_animal_id']) {
+        $where[]  = 'p.animal_id = ?';
+        $params[] = $animalId;
+        $types   .= 'i';
+    }
+    if ($tutorId > 0 && $esquema['col_tutor_id']) {
+        $where[]  = 'p.tutor_id = ?';
+        $params[] = $tutorId;
+        $types   .= 'i';
+    }
+
 
     $sql = 'SELECT ' . implode(', ', $cols) . ' FROM pagamentos p' . $joins;
     if (!empty($where)) {
