@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../includes/autenticacao.php';
 header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: no-store');
 
@@ -15,6 +16,10 @@ function idValidoEdicaoProduto($valor): bool
         && $valor <= 4294967295;
 }
 
+if (!usuario_tem_role('estoque')) {
+    responderEdicaoProduto(usuario_logado() ? 403 : 401, ['erro' => 'Acesso restrito ao estoque.']);
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Allow: POST');
     responderEdicaoProduto(405, ['erro' => 'Método não permitido.']);
@@ -25,7 +30,6 @@ if (!idValidoEdicaoProduto($id)) {
     responderEdicaoProduto(400, ['erro' => 'Informe um produto válido.']);
 }
 
-session_start();
 $tokenSessao = $_SESSION['edicao_produto_token'] ?? '';
 $tokenEnviado = $_POST['token'] ?? '';
 if (!is_string($tokenEnviado) || !is_string($tokenSessao) || $tokenSessao === ''
@@ -58,6 +62,25 @@ foreach ($fornecedores as $fornecedorId) {
     }
 }
 $fornecedores = array_values(array_unique($fornecedores));
+
+$fracionamento = $_POST['fracionamento_habilitado'] ?? null;
+$fatorMl = $_POST['fator_ml'] ?? '';
+$fatorDose = $_POST['fator_dose'] ?? '';
+if ($fracionamento !== null && !in_array($fracionamento, ['0', '1'], true)) {
+    responderEdicaoProduto(422, ['erro' => 'Selecione uma opção de fracionamento válida.']);
+}
+if ($fracionamento === '1') {
+    foreach ([$fatorMl, $fatorDose] as $fator) {
+        if (!is_string($fator) || ($fator !== '' && (!preg_match('/\A(?:0?\.\d{1,6}|1(?:\.0{1,6})?)\z/', $fator) || (float) $fator <= 0))) {
+            responderEdicaoProduto(422, ['erro' => 'Informe fatores de fracionamento entre 0 e 1, com até seis casas decimais.']);
+        }
+    }
+    if ($fatorMl === '' && $fatorDose === '') {
+        responderEdicaoProduto(422, ['erro' => 'Informe pelo menos um fator de fracionamento.']);
+    }
+}
+$fatorMl = $fracionamento === '1' && $fatorMl !== '' ? $fatorMl : null;
+$fatorDose = $fracionamento === '1' && $fatorDose !== '' ? $fatorDose : null;
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 try {
@@ -109,6 +132,14 @@ try {
         mysqli_stmt_bind_param($consulta, 'sssss', $nome, $codigo, $categoriaId, $estoqueMinimo, $id);
         mysqli_stmt_execute($consulta);
         mysqli_stmt_close($consulta);
+
+        if ($fracionamento !== null) {
+            $consulta = mysqli_prepare($conexao,
+                'UPDATE produtos SET fracionamento_habilitado = ?, fator_ml = ?, fator_dose = ? WHERE id = ?');
+            mysqli_stmt_bind_param($consulta, 'ssss', $fracionamento, $fatorMl, $fatorDose, $id);
+            mysqli_stmt_execute($consulta);
+            mysqli_stmt_close($consulta);
+        }
 
         $incluir = array_diff($fornecedores, $atuais);
         if ($incluir) {

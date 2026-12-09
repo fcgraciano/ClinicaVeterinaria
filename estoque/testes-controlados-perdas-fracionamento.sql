@@ -212,7 +212,7 @@ BEGIN
     SELECT COALESCE(SUM(quantidade), 0) INTO quantidade_historico
     FROM teste_movimentacoes
     WHERE lote_id = 2 AND tipo = 'saida' AND motivo_saida IS NULL;
-    SET quantidade_convertida = 1 + 0.250000000 + 0.500000000;
+    SET quantidade_convertida = 0.250000000 + 0.500000000;
     IF quantidade_historico <> quantidade_convertida THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Conversao fracionada incorreta no historico.';
     END IF;

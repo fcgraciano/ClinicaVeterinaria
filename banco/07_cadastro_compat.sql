@@ -35,7 +35,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM information_schema.columns
                WHERE table_schema = DATABASE() AND table_name = 'animais'
                  AND column_name = 'Especie') THEN
-        ALTER TABLE animais CHANGE COLUMN Especie especie VARCHAR(50) NOT NULL;
+        ALTER TABLE animais CHANGE COLUMN Especie especie VARCHAR(100) NOT NULL;
     END IF;
 
     IF EXISTS (SELECT 1 FROM information_schema.columns
@@ -77,7 +77,8 @@ BEGIN
     IF EXISTS (SELECT 1 FROM information_schema.columns
                WHERE table_schema = DATABASE() AND table_name = 'animais'
                  AND column_name = 'Altura') THEN
-        ALTER TABLE animais DROP COLUMN Altura;
+        -- Preserva a altura dos registros antigos e permite novos cadastros sem esse campo.
+        ALTER TABLE animais MODIFY COLUMN Altura DECIMAL(5,2) NULL;
     END IF;
 END$$
 

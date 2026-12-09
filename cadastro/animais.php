@@ -406,12 +406,12 @@ if ($pesquisa != "") {
                     '-', ''
                 ) LIKE ?
                 OR animais.especie LIKE ?
-                OR CAST(animais.Animalid AS CHAR) = ?
+                OR CAST(animais.id AS CHAR) = ?
               )";
 
 }
 
-$sql .= " ORDER BY animais.nome ASC, animais.Animalid ASC";
+$sql .= " ORDER BY animais.nome ASC, animais.id ASC";
 
 $stmt = mysqli_prepare($conexao, $sql);
 

@@ -120,7 +120,7 @@ BEGIN
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;
-        SELECT 'Nao foi possivel inserir os dados de teste. Veja a tabela de conferencia acima: algum script anterior nao foi rodado.' AS aviso;
+        RESIGNAL;
     END;
 
     START TRANSACTION;
@@ -172,12 +172,12 @@ BEGIN
 
     -- Vacinas pendentes: uma dose atrasada e outra para os próximos dias
     IF NOT EXISTS (SELECT 1 FROM animais WHERE Nome = 'Rex (relatorioBD)') THEN
-        INSERT INTO tutores (nome, email, telefone)
-        VALUES ('Maria (relatorioBD)', 'maria@teste.com', '(14) 99999-0000');
+        INSERT INTO tutores (nome, cpf, email, telefone)
+        VALUES ('Maria (relatorioBD)', '00000000000', 'maria@teste.com', '(14) 99999-0000');
         SET v_tutor = LAST_INSERT_ID();
 
-        INSERT INTO animais (Nome, Especie, Raca, Sexo, DataNascimento, Peso, Altura, Cor, tutor_id)
-        VALUES ('Rex (relatorioBD)', 'Cachorro', 'SRD', 'M', '2020-01-01', 10.00, 40.00, 'Marrom', v_tutor);
+        INSERT INTO animais (nome, especie, raca, sexo, data_nascimento, peso, cor, tutor_id)
+        VALUES ('Rex (relatorioBD)', 'Cachorro', 'SRD', 'M', '2020-01-01', 10.00, 'Marrom', v_tutor);
         SET v_animal = LAST_INSERT_ID();
 
         INSERT INTO vacinas (DataValidade, QuantidadeLote, Valor, TipoVacina)

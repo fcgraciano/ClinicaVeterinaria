@@ -37,7 +37,8 @@ try {
     require __DIR__ . '/../includes/conexao.php';
 
     $consulta = mysqli_prepare($conexao, '
-        SELECT id, nome, codigo_barras, categoria_id, estoque_minimo
+        SELECT id, nome, codigo_barras, categoria_id, estoque_minimo,
+               fracionamento_habilitado, fator_ml, fator_dose
         FROM produtos WHERE id = ?
     ');
     mysqli_stmt_bind_param($consulta, 's', $id);

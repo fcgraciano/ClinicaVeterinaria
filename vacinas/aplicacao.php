@@ -1,5 +1,4 @@
 <?php
-<<<<<<<< HEAD:vacinas/aplicacao.php
 require_once __DIR__ . '/../includes/autenticacao.php';
 exigir_login();
 require_once __DIR__ . '/../includes/conexao.php';
@@ -1082,7 +1081,3 @@ include __DIR__ . '/../includes/cabecalho.php';
 </script>
 
 <?php include __DIR__ . '/../includes/rodape.php'; ?>
-========
-header('Location: ../../vacinas/aplicacao.php' . (empty($_GET) ? '' : '?' . http_build_query($_GET)));
-exit;
->>>>>>>> origin/estoque/integração-com-modulos:vacinas1/aplicacao/index.php

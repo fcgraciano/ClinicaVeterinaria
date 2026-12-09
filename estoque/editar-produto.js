@@ -3,6 +3,10 @@
 const formEdicao = document.querySelector('#form-edicao-produto');
 const situacaoEdicao = document.querySelector('#situacao-edicao');
 const botaoSalvar = formEdicao.querySelector('button[type="submit"]');
+const seletorFracionamento = formEdicao.elements.fracionamento_habilitado;
+const camposFracionados = document.querySelector('#unidades-fracionadas');
+const campoFatorMl = formEdicao.elements.fator_ml;
+const campoFatorDose = formEdicao.elements.fator_dose;
 const idProdutoEdicao = new URLSearchParams(location.search).get('id') ?? '';
 const urlConsultaEdicao = new URL('api-editar-produto.php', location.href);
 urlConsultaEdicao.searchParams.set('id', idProdutoEdicao);
@@ -25,7 +29,6 @@ async function carregarEdicao() {
         for (const nome of ['nome', 'codigo_barras', 'estoque_minimo']) {
             formEdicao.elements[nome].value = dados.produto[nome];
         }
-        formEdicao.elements.unidade_padrao.value = dados.unidade_padrao === 'unidade' ? 'Unidade' : dados.unidade_padrao;
         seletorFracionamento.value = String(Number(dados.produto.fracionamento_habilitado));
         campoFatorMl.value = dados.produto.fator_ml ?? '';
         campoFatorDose.value = dados.produto.fator_dose ?? '';
