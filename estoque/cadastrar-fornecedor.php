@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../includes/autenticacao.php';
+exigir_role(array('estoque'));
 function normalizarCnpj(string $valor): ?string
 {
     $valor = strtoupper($valor);

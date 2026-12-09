@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . '/../includes/autenticacao.php';
+exigir_role(array('estoque'));
 require __DIR__ . '/lotes-fefo.php';
 
 $saldo = $_SESSION['perda_estoque_saldo'] ?? null;

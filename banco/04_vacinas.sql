@@ -59,39 +59,36 @@ CREATE TABLE IF NOT EXISTS tutores (
 
 -- Estrutura usada pelo módulo de Cadastro/Prontuário.
 -- Inclui tutor_id e ativo, que são o que o módulo de vacinas usa.
-CREATE TABLE IF NOT EXISTS animais (
-    Animalid       INT NOT NULL AUTO_INCREMENT,
-    Nome           VARCHAR(100) NOT NULL,
-    Especie        VARCHAR(100) NOT NULL,
-    Raca           VARCHAR(100) NOT NULL,
-    Sexo           VARCHAR(10)  NOT NULL,
-    DataNascimento DATE NOT NULL,
-    Peso           DECIMAL(5,2) NOT NULL,
-    Altura         DECIMAL(5,2) NOT NULL,
-    Cor            VARCHAR(50)  NOT NULL,
-    Observacoes    TEXT NULL,
-    tutor_id       INT UNSIGNED NULL,
-    ativo          TINYINT(1) NOT NULL DEFAULT 1,
-    PRIMARY KEY (Animalid),
-    KEY idx_animais_tutor (tutor_id),
-    CONSTRAINT fk_animais_tutor
-        FOREIGN KEY (tutor_id) REFERENCES tutores (id)
-        ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+ALTER TABLE vacinas
+    ADD COLUMN IF NOT EXISTS Valor DECIMAL(10,2) NOT NULL DEFAULT 0.00 AFTER QuantidadeLote;
 
--- Estrutura usada pelo módulo de Estoque (lote de vacinas).
--- TipoVacina é o nome que aparece nas notificações.
-CREATE TABLE IF NOT EXISTS vacinas (
-    Vacinaid       INT NOT NULL AUTO_INCREMENT,
-    DataValidade   DATE NOT NULL,
-    QuantidadeLote INT NULL,
-    Valor          DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-    TipoVacina     VARCHAR(100) NOT NULL,
-    PRIMARY KEY (Vacinaid)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Pagamentos unificados do módulo Financeiro (vinculados às aplicações pagas).
+SET @ajuste_tutores := IF(
+    EXISTS (SELECT 1 FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'tutores'
+               AND COLUMN_NAME = 'id' AND COLUMN_TYPE NOT LIKE '%unsigned%'),
+    'ALTER TABLE tutores MODIFY id INT UNSIGNED NOT NULL AUTO_INCREMENT',
+    'DO 0'
+);
+PREPARE ajuste_tutores FROM @ajuste_tutores;
+EXECUTE ajuste_tutores;
+DEALLOCATE PREPARE ajuste_tutores;
 
--- Se as tabelas já existiam sem estas colunas, adiciona agora.
--- ADD COLUMN IF NOT EXISTS é suportado pelo MariaDB 10.x (XAMPP).
+ALTER TABLE tutores
+    MODIFY nome VARCHAR(150) NOT NULL,
+    MODIFY telefone VARCHAR(30) NULL,
+    ADD COLUMN IF NOT EXISTS ativo TINYINT(1) NOT NULL DEFAULT 1,
+    ADD COLUMN IF NOT EXISTS cpf VARCHAR(14) NULL UNIQUE,
+    ADD COLUMN IF NOT EXISTS cep VARCHAR(9) NULL,
+    ADD COLUMN IF NOT EXISTS logradouro VARCHAR(150) NULL,
+    ADD COLUMN IF NOT EXISTS numero VARCHAR(20) NULL,
+    ADD COLUMN IF NOT EXISTS bairro VARCHAR(100) NULL,
+    ADD COLUMN IF NOT EXISTS cidade VARCHAR(100) NULL,
+    ADD COLUMN IF NOT EXISTS estado CHAR(2) NULL,
+    ADD COLUMN IF NOT EXISTS complemento VARCHAR(150) NULL,
+    ADD COLUMN IF NOT EXISTS observacoes TEXT NULL,
+    ADD COLUMN IF NOT EXISTS data_cadastro TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
+
 ALTER TABLE animais
     ADD COLUMN IF NOT EXISTS tutor_id INT UNSIGNED NULL,
     ADD COLUMN IF NOT EXISTS ativo TINYINT(1) NOT NULL DEFAULT 1;
@@ -126,22 +123,32 @@ CREATE TABLE IF NOT EXISTS vacinas_aplicadas (
     id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
     animal_id         INT NOT NULL,
     vacina_id         INT NOT NULL,
+    dose              INT NOT NULL DEFAULT 1,
     data_aplicacao    DATE NOT NULL,
+    triagem           VARCHAR(120) NULL,
+    peso              DECIMAL(5,2) NULL,
     data_proxima_dose DATE NULL,
     lote              VARCHAR(50)  NULL,
     veterinario       VARCHAR(120) NULL,
     observacoes       TEXT         NULL,
+    pago              TINYINT(1)   NOT NULL DEFAULT 0,
+    valor             DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    pagamento_id      INT UNSIGNED NULL,
     status            ENUM('ativa','cancelada') NOT NULL DEFAULT 'ativa',
     criado_em         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_va_animal (animal_id),
     KEY idx_va_proxima_dose (data_proxima_dose, status),
+    KEY idx_va_pagamento (pagamento_id),
     CONSTRAINT fk_va_animal
         FOREIGN KEY (animal_id) REFERENCES animais (Animalid)
         ON DELETE CASCADE,
     CONSTRAINT fk_va_vacina
         FOREIGN KEY (vacina_id) REFERENCES vacinas (Vacinaid)
-        ON DELETE RESTRICT
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_va_pagamento
+        FOREIGN KEY (pagamento_id) REFERENCES pagamentos (id)
+        ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Notificações geradas para os tutores.
@@ -204,12 +211,11 @@ SELECT
     END                                     AS situacao
 FROM vacinas_aplicadas va
 JOIN animais  a ON a.Animalid = va.animal_id
-JOIN tutores  t ON t.id       = a.tutor_id
+LEFT JOIN tutores t ON t.id = a.tutor_id AND t.ativo = 1
 JOIN vacinas  v ON v.Vacinaid = va.vacina_id
 WHERE va.status = 'ativa'
   AND va.data_proxima_dose IS NOT NULL
-  AND a.ativo = 1
-  AND t.ativo = 1;
+  AND a.ativo = 1;
 
 -- ------------------------------------------------------------
 -- 4) PROCEDURE: GERA AS NOTIFICAÇÕES
@@ -309,3 +315,110 @@ DO
 
 -- Ver se o animal está ligado a um tutor (sem isso não há aviso):
 -- SELECT Animalid, Nome, tutor_id, ativo FROM animais;
+
+-- ------------------------------------------------------------
+-- 7) COMPATIBILIDADE COM BANCOS JÁ CRIADOS
+--    Adiciona as colunas unificadas (triagem, peso, dose, pago,
+--    valor, pagamento_id) e a FK de pagamento de forma idempotente.
+-- ------------------------------------------------------------
+ALTER TABLE vacinas_aplicadas
+    ADD COLUMN IF NOT EXISTS dose         INT NOT NULL DEFAULT 1 AFTER vacina_id,
+    ADD COLUMN IF NOT EXISTS triagem      VARCHAR(120) NULL AFTER data_aplicacao,
+    ADD COLUMN IF NOT EXISTS peso         DECIMAL(5,2) NULL AFTER triagem,
+    ADD COLUMN IF NOT EXISTS pago         TINYINT(1) NOT NULL DEFAULT 0 AFTER observacoes,
+    ADD COLUMN IF NOT EXISTS valor        DECIMAL(10,2) NOT NULL DEFAULT 0.00 AFTER pago,
+    ADD COLUMN IF NOT EXISTS pagamento_id INT UNSIGNED NULL AFTER valor;
+
+SET @tem_idx_va_pag := (
+    SELECT COUNT(*)
+    FROM information_schema.statistics
+    WHERE table_schema = DATABASE()
+      AND table_name = 'vacinas_aplicadas'
+      AND index_name = 'idx_va_pagamento'
+);
+SET @sql_idx_va_pag := IF(
+    @tem_idx_va_pag = 0,
+    'ALTER TABLE vacinas_aplicadas ADD KEY idx_va_pagamento (pagamento_id)',
+    'SELECT 1'
+);
+PREPARE stmt_idx_va_pag FROM @sql_idx_va_pag;
+EXECUTE stmt_idx_va_pag;
+DEALLOCATE PREPARE stmt_idx_va_pag;
+
+SET @tem_fk_va_pag := (
+    SELECT COUNT(*)
+    FROM information_schema.table_constraints
+    WHERE constraint_schema = DATABASE()
+      AND table_name = 'vacinas_aplicadas'
+      AND constraint_name = 'fk_va_pagamento'
+);
+SET @sql_fk_va_pag := IF(
+    @tem_fk_va_pag = 0,
+    'ALTER TABLE vacinas_aplicadas ADD CONSTRAINT fk_va_pagamento
+        FOREIGN KEY (pagamento_id) REFERENCES pagamentos (id)
+        ON DELETE SET NULL',
+    'SELECT 1'
+);
+PREPARE stmt_fk_va_pag FROM @sql_fk_va_pag;
+EXECUTE stmt_fk_va_pag;
+DEALLOCATE PREPARE stmt_fk_va_pag;
+
+-- A origem de cada aplicação legada permite repetir a importação.
+ALTER TABLE vacinas_aplicadas
+    ADD COLUMN IF NOT EXISTS legado_id INT NULL,
+    ADD UNIQUE INDEX IF NOT EXISTS uq_va_legado (legado_id);
+
+DELIMITER $$
+DROP PROCEDURE IF EXISTS importar_vacinas_legadas$$
+CREATE PROCEDURE importar_vacinas_legadas()
+BEGIN
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+
+    IF EXISTS (SELECT 1 FROM information_schema.TABLES
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vacinas_aplicacadas') THEN
+        ALTER TABLE vacinas_aplicacadas
+            ADD COLUMN IF NOT EXISTS Pago TINYINT(1) NOT NULL DEFAULT 0,
+            ADD COLUMN IF NOT EXISTS Valor DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+            ADD COLUMN IF NOT EXISTS Pagamentoid INT NULL;
+    END IF;
+
+    START TRANSACTION;
+    IF EXISTS (SELECT 1 FROM information_schema.TABLES
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'pagamentos_legado') THEN
+        INSERT INTO pagamentos (id, descricao, categoria, valor, data_pagamento, animal_id)
+        SELECT p.Pagamentoid, 'Pagamento de vacina (legado)', 'Vacina', p.Valor, p.DataPagamento, p.Animalid
+          FROM pagamentos_legado p
+          LEFT JOIN pagamentos atual ON atual.id = p.Pagamentoid
+         WHERE atual.id IS NULL;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.TABLES
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vacinas_aplicacadas') THEN
+        -- O histórico antigo identifica o tipo da vacina. Cria um registro
+        -- sem saldo para tipos que já não estão no catálogo.
+        INSERT INTO vacinas (TipoVacina, DataValidade, QuantidadeLote, Valor)
+        SELECT DISTINCT antiga.TipoVacina, '2000-01-01', 0, 0
+          FROM vacinas_aplicacadas antiga
+         WHERE NOT EXISTS (SELECT 1 FROM vacinas v WHERE v.TipoVacina = antiga.TipoVacina);
+
+        INSERT INTO vacinas_aplicadas
+            (legado_id, animal_id, vacina_id, dose, data_aplicacao, data_proxima_dose, pago, valor, pagamento_id)
+        SELECT antiga.Aplicacaoid, antiga.Animalid, catalogo.vacina_id, antiga.dose,
+               antiga.DataAplicacao, antiga.Retorno, antiga.Pago, antiga.Valor, p.id
+          FROM vacinas_aplicacadas antiga
+          JOIN (SELECT TipoVacina, MIN(Vacinaid) AS vacina_id FROM vacinas GROUP BY TipoVacina) catalogo
+            ON catalogo.TipoVacina = antiga.TipoVacina
+          LEFT JOIN pagamentos p ON p.id = antiga.Pagamentoid
+          LEFT JOIN vacinas_aplicadas atual ON atual.legado_id = antiga.Aplicacaoid
+         WHERE atual.id IS NULL;
+    END IF;
+    COMMIT;
+END$$
+DELIMITER ;
+
+CALL importar_vacinas_legadas();
+DROP PROCEDURE importar_vacinas_legadas;

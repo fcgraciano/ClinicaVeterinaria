@@ -1,4 +1,12 @@
 <?php
+require_once __DIR__ . '/../includes/autenticacao.php';
+if (!usuario_tem_role('estoque')) {
+    header('Content-Type: application/json; charset=UTF-8');
+    http_response_code(usuario_logado() ? 403 : 401);
+    echo json_encode(['erro' => 'Acesso restrito ao estoque.']);
+    exit;
+}
+
 header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: no-store');
 
@@ -14,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     responderCadastroCategoria(405, ['erro' => 'Método não permitido.']);
 }
 
-session_start();
+
 $token = $_SESSION['cadastro_categoria_token'] ?? '';
 session_write_close();
 $tokenEnviado = $_POST['token'] ?? '';

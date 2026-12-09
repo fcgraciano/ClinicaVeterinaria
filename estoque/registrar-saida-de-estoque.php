@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . '/../includes/autenticacao.php';
+exigir_role(array('estoque'));
 require __DIR__ . '/lotes-fefo.php';
 
 $saldo = $_SESSION['saida_estoque_saldo'] ?? null;
@@ -187,6 +188,11 @@ include __DIR__ . '/../includes/cabecalho.php';
 <?php endif; ?>
 
 <?php if ($lotes): ?>
+    <?php $loteRecomendado = $lotes[0]; ?>
+    <p class="alert alert-info">
+        <strong>Primeiro lote na ordem FEFO:</strong>
+        <?= htmlspecialchars($loteRecomendado['produto'] . ' — Lote ' . $loteRecomendado['numero_lote']) ?>.
+    </p>
     <form method="post" action="registrar-saida-de-estoque.php" class="card card-body">
         <input type="hidden" name="token" value="<?= htmlspecialchars($_SESSION['saida_estoque_token']) ?>">
         <div class="mb-3">

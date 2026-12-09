@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../includes/autenticacao.php';
+exigir_role(array('estoque'));
 require __DIR__ . '/lotes-fefo.php';
 
 $filtros = ['produto_id' => null, 'lote_id' => null];

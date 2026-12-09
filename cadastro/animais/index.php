@@ -1,12 +1,27 @@
 <?php
+require_once __DIR__ . '/../../includes/autenticacao.php';
+exigir_login();
 $base = '../../';
-include __DIR__ . '/../../includes/cabecalho.php';
 include __DIR__ . '/../../includes/conexao.php';
 include __DIR__ . '/../../includes/funcoes.php';
 
 $erro = '';
+$voltarParam = $_GET['voltar'] ?? $_POST['voltar'] ?? '';
+$voltar = is_string($voltarParam) && $voltarParam === 'vacinas' ? 'vacinas' : '';
+$urlVoltar = $voltar === 'vacinas' ? '../../vacinas/index.php' : '../index.php';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+$tutores = mysqli_fetch_all(
+    mysqli_query(
+        $conexao,
+        'SELECT id, nome, email
+           FROM tutores
+          WHERE ativo = 1
+          ORDER BY nome'
+    ),
+    MYSQLI_ASSOC
+);
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $nome         = trim($_POST['nome'] ?? '');
     $especie      = trim($_POST['especie'] ?? '');
     $raca         = trim($_POST['raca'] ?? '');
@@ -15,6 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $peso         = numero_br($_POST['peso'] ?? '');
     $altura       = numero_br($_POST['altura'] ?? '');
     $cor          = trim($_POST['cor'] ?? '');
+    $tutorId      = (int) ($_POST['tutor_id'] ?? 0);
     $observacoes  = trim($_POST['observacoes'] ?? '');
 
     if ($nome === '') {
@@ -44,44 +60,68 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (mb_strlen($cor) > 50) {
         $erro = 'A cor deve ter no máximo 50 caracteres.';
     } else {
-        $obsParam = $observacoes === '' ? null : $observacoes;
-
-        $sql = 'INSERT INTO animais
-                    (Nome, Especie, Raca, Sexo, DataNascimento, Peso, Altura, Cor, Observacoes)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)';
-        $stmt = mysqli_prepare($conexao, $sql);
-        mysqli_stmt_bind_param(
-            $stmt,
-            'sssssddss',
-            $nome,
-            $especie,
-            $raca,
-            $sexo,
-            $nascimento,
-            $peso,
-            $altura,
-            $cor,
-            $obsParam
-        );
-
-        if (mysqli_stmt_execute($stmt)) {
-            header('Location: index.php?ok=1');
-            exit;
+        $tutorExiste = true;
+        if ($tutorId > 0) {
+            $stmtTutor = mysqli_prepare(
+                $conexao,
+                'SELECT id FROM tutores WHERE id = ? AND ativo = 1'
+            );
+            mysqli_stmt_bind_param($stmtTutor, 'i', $tutorId);
+            mysqli_stmt_execute($stmtTutor);
+            mysqli_stmt_store_result($stmtTutor);
+            $tutorExiste = mysqli_stmt_num_rows($stmtTutor) === 1;
+            mysqli_stmt_close($stmtTutor);
         }
 
-        $erro = 'Erro ao salvar o animal: ' . mysqli_error($conexao);
+        if (!$tutorExiste) {
+            $erro = 'Selecione um tutor válido.';
+        } else {
+            $obsParam     = $observacoes === '' ? null : $observacoes;
+            $tutorIdParam = $tutorId > 0 ? $tutorId : null;
+
+            $sql = 'INSERT INTO animais
+                        (Nome, Especie, Raca, Sexo, DataNascimento, Peso, Altura, Cor, Observacoes, tutor_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+            $stmt = mysqli_prepare($conexao, $sql);
+            mysqli_stmt_bind_param(
+                $stmt,
+                'sssssddssi',
+                $nome,
+                $especie,
+                $raca,
+                $sexo,
+                $nascimento,
+                $peso,
+                $altura,
+                $cor,
+                $obsParam,
+                $tutorIdParam
+            );
+
+            if (mysqli_stmt_execute($stmt)) {
+                $destino = $voltar === 'vacinas' ? 'index.php?ok=1&voltar=vacinas' : 'index.php?ok=1';
+                header('Location: ' . $destino);
+                exit;
+            }
+
+            $erro = 'Erro ao salvar o animal: ' . mysqli_error($conexao);
+        }
     }
 }
 
 $animais = mysqli_fetch_all(
     mysqli_query(
         $conexao,
-        'SELECT Animalid, Nome, Especie, Raca, Sexo, DataNascimento, Peso, Altura, Cor, Observacoes
-           FROM animais
-          ORDER BY Nome'
+        'SELECT a.Animalid, a.Nome, a.Especie, a.Raca, a.Sexo, a.DataNascimento,
+                a.Peso, a.Altura, a.Cor, a.Observacoes, t.nome AS Tutor
+           FROM animais a
+           LEFT JOIN tutores t ON t.id = a.tutor_id
+          ORDER BY a.Nome'
     ),
     MYSQLI_ASSOC
 );
+
+include __DIR__ . '/../../includes/cabecalho.php';
 ?>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
@@ -89,7 +129,7 @@ $animais = mysqli_fetch_all(
         <h1 class="h4 mb-1">Animais</h1>
         <p class="text-secondary mb-0">Cadastro dos animais da clínica</p>
     </div>
-    <a href="../index.php" class="btn btn-outline-secondary btn-sm">
+    <a href="<?= h($urlVoltar) ?>" class="btn btn-outline-secondary btn-sm">
         <i class="bi bi-arrow-left"></i> Voltar
     </a>
 </div>
@@ -112,6 +152,8 @@ $animais = mysqli_fetch_all(
                 </h2>
 
                 <form method="post" action="index.php" class="row g-3">
+                    <input type="hidden" name="voltar" value="<?= h($voltar) ?>">
+
                     <div class="col-12">
                         <label for="nome" class="form-label">Nome</label>
                         <input type="text" class="form-control" id="nome" name="nome"
@@ -179,6 +221,25 @@ $animais = mysqli_fetch_all(
                     </div>
 
                     <div class="col-12">
+                        <label for="tutor_id" class="form-label">Tutor (opcional)</label>
+                        <select class="form-select" id="tutor_id" name="tutor_id">
+                            <option value="">Sem tutor vinculado</option>
+                            <?php foreach ($tutores as $tutor): ?>
+                                <option value="<?= (int) $tutor['id'] ?>"
+                                    <?= ((int) ($_POST['tutor_id'] ?? 0) === (int) $tutor['id']) ? 'selected' : '' ?>>
+                                    <?= h($tutor['nome']) ?><?= !empty($tutor['email']) ? ' (' . h($tutor['email']) . ')' : '' ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <?php if (count($tutores) === 0): ?>
+                            <div class="form-text">
+                                Nenhum tutor cadastrado.
+                                <a href="../cadastro_tutor.php<?= $voltar === 'vacinas' ? '?voltar=vacinas' : '' ?>">Cadastrar tutor</a>.
+                            </div>
+                        <?php endif; ?>
+                    </div>
+
+                    <div class="col-12">
                         <label for="observacoes" class="form-label">Observações (opcional)</label>
                         <textarea class="form-control" id="observacoes" name="observacoes"
                                   rows="2" placeholder="Alergias, cuidados, etc."><?= h($_POST['observacoes'] ?? '') ?></textarea>
@@ -207,6 +268,7 @@ $animais = mysqli_fetch_all(
                         <thead>
                             <tr>
                                 <th>Animal</th>
+                                <th>Tutor</th>
                                 <th>Espécie</th>
                                 <th>Sexo</th>
                                 <th>Nascimento</th>
@@ -217,7 +279,7 @@ $animais = mysqli_fetch_all(
                         <tbody>
                             <?php if (count($animais) === 0): ?>
                                 <tr>
-                                    <td colspan="6" class="text-center text-secondary py-3">
+                                    <td colspan="7" class="text-center text-secondary py-3">
                                         Nenhum animal cadastrado.
                                     </td>
                                 </tr>
@@ -234,6 +296,7 @@ $animais = mysqli_fetch_all(
                                                    title="<?= h($animal['Observacoes']) ?>"></i>
                                             <?php endif; ?>
                                         </td>
+                                        <td><?= !empty($animal['Tutor']) ? h($animal['Tutor']) : '—' ?></td>
                                         <td><?= h($animal['Especie']) ?></td>
                                         <td><?= h($animal['Sexo']) ?></td>
                                         <td>

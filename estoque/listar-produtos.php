@@ -1,4 +1,6 @@
-<?php include __DIR__ . '/../includes/cabecalho.php'; ?>
+<?php
+require_once __DIR__ . '/../includes/autenticacao.php';
+exigir_role(array('estoque')); include __DIR__ . '/../includes/cabecalho.php'; ?>
 
 <h1 class="mb-3">Consultar produtos</h1>
 

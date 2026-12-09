@@ -30,29 +30,34 @@ CREATE TABLE IF NOT EXISTS animais(
     Observacoes text
 );
 
-CREATE TABLE IF NOT EXISTS vacinas_aplicacadas(
-    Aplicacaoid int AUTO_INCREMENT NOT NULL PRIMARY KEY,
-    DataAplicacao date NOT NULL,
-    Retorno date,
-    dose int NOT NULL,
-    TipoVacina varchar(100) NOT NULL,
-    Animalid int NOT NULL,
-    Pago tinyint(1) NOT NULL DEFAULT 0,
-    Valor decimal(10,2) NOT NULL DEFAULT 0.00,
-    Pagamentoid int,
-    FOREIGN KEY (Animalid) REFERENCES animais(Animalid)
+-- Guarda o formato anterior para importar junto com as aplicações.
+SET @ajuste_pagamentos := IF(
+    EXISTS (SELECT 1 FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'pagamentos'
+               AND COLUMN_NAME = 'Pagamentoid'),
+    'RENAME TABLE pagamentos TO pagamentos_legado',
+    'DO 0'
 );
+PREPARE ajuste_pagamentos FROM @ajuste_pagamentos;
+EXECUTE ajuste_pagamentos;
+DEALLOCATE PREPARE ajuste_pagamentos;
 
 CREATE TABLE IF NOT EXISTS pagamentos(
-    Pagamentoid int AUTO_INCREMENT NOT NULL PRIMARY KEY,
-    Valor decimal(10,2) NOT NULL DEFAULT 0.00,
-    DataPagamento date NOT NULL,
-    Animalid int NOT NULL,
-    FOREIGN KEY (Animalid) REFERENCES animais(Animalid)
+    id int unsigned AUTO_INCREMENT NOT NULL PRIMARY KEY,
+    descricao varchar(150) NOT NULL DEFAULT '',
+    categoria varchar(60) NOT NULL DEFAULT 'Geral',
+    valor decimal(10,2) NOT NULL DEFAULT 0.00,
+    data_pagamento date NOT NULL,
+    animal_id int NULL,
+    status enum('pago', 'anulado') NOT NULL DEFAULT 'pago',
+    motivo_anulacao varchar(255) NULL,
+    anulado_em datetime NULL,
+    criado_em timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_pagamentos_data (data_pagamento),
+    INDEX idx_pagamentos_categoria (categoria),
+    INDEX idx_pagamentos_status (status),
+    INDEX idx_pagamentos_animal (animal_id),
+    FOREIGN KEY (animal_id) REFERENCES animais(Animalid) ON DELETE SET NULL
 );
 
--- Se o banco já existia antes desta atualização, rode também:
--- ALTER TABLE vacinas ADD COLUMN Valor decimal(10,2) NOT NULL DEFAULT 0.00 AFTER QuantidadeLote;
--- ALTER TABLE vacinas_aplicacadas ADD COLUMN Pago tinyint(1) NOT NULL DEFAULT 0 AFTER Animalid;
--- ALTER TABLE vacinas_aplicacadas ADD COLUMN Valor decimal(10,2) NOT NULL DEFAULT 0.00 AFTER Pago;
--- ALTER TABLE vacinas_aplicacadas ADD COLUMN Pagamentoid int NULL AFTER Valor;
+ALTER TABLE pagamentos ADD COLUMN IF NOT EXISTS animal_id INT NULL AFTER data_pagamento;

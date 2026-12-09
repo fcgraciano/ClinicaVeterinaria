@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../includes/autenticacao.php';
+exigir_role(array('estoque'));
 $intervalos = ['30', '60', '90'];
 $intervalo = $_GET['dias'] ?? '30';
 $lotes = [];

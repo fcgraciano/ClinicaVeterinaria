@@ -19,8 +19,11 @@ git pull
 2. Ligue o **Apache** e o **MySQL** no XAMPP
 3. No phpMyAdmin, rode `banco/00_criar_banco.sql`
 4. Rode também `banco/01_autenticacao.sql` no phpMyAdmin para criar as tabelas de usuários e grupos.
-5. Abra `http://localhost/ClinicaVeterinaria/Usuarios/PrimeiroAcesso.php` e crie o primeiro administrador. A página bloqueia novos cadastros depois que a primeira conta existe.
-6. Entre em `http://localhost/ClinicaVeterinaria` com o e-mail e senha escolhidos.
+5. Importe, nesta ordem, os scripts restantes da pasta `banco`: `03_prontuario.sql`, `04_vacinas.sql`, `05_faturamento_vacinas.sql`, `06_financeiro.sql`, `estoque.sql` e `estoque_transacoes.sql`.
+6. Abra `http://localhost/ClinicaVeterinaria/Usuarios/PrimeiroAcesso.php` e crie o primeiro administrador. A página bloqueia novos cadastros depois que a primeira conta existe.
+7. Entre em `http://localhost/ClinicaVeterinaria` com o e-mail e senha escolhidos.
+
+Em instalações existentes, faça um backup do banco e execute os mesmos scripts em ordem antes de abrir os módulos. Os scripts importam aplicações e pagamentos do esquema anterior de vacinas e preservam as tabelas antigas para conferência. Se você importou separadamente um banco antigo de prontuário com as tabelas `animal` e `veterinario`, associe os registros antigos ao cadastro atual antes de usar o prontuário integrado, pois os identificadores dessas tabelas são independentes.
 
 ## Login e permissões
 
