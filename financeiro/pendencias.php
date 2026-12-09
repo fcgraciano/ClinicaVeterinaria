@@ -178,7 +178,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $esquema['pagamentos']) {
                 mysqli_stmt_close($stmtUpd);
 
                 mysqli_commit($conexao);
-                header('Location: pendencias.php?recebido=' . $pagamentoId);
+                $_SESSION['pagamento_vacina_recebido'] = $pagamentoId;
+                header('Location: historico.php#pagamento-' . $pagamentoId, true, 303);
                 exit;
             } catch (Throwable $e) {
                 mysqli_rollback($conexao);
@@ -376,7 +377,16 @@ if ($temViewVencer) {
          ORDER BY vw.dias_para_vencer ASC
          LIMIT 20
     ";
-    $resRef = mysqli_query($conexao, $sqlRef);
+    try {
+        $resRef = mysqli_query($conexao, $sqlRef);
+    } catch (mysqli_sql_exception $e) {
+        // Uma view de reforços incompatível com o cadastro não bloqueia o caixa.
+        if ((int) $e->getCode() !== 1356) {
+            throw $e;
+        }
+        $temViewVencer = false;
+        $resRef = false;
+    }
     if ($resRef) {
         while ($r = mysqli_fetch_assoc($resRef)) {
             $totalPrevistoReforcos += (float) ($r['valor_estimado'] ?? 0);
@@ -507,7 +517,7 @@ fin_render_topo($conexao, 'pendencias', 'Pendências e Previsão de Receita', 'R
 </div>
 
 <!-- SEÇÃO 2: VACINAS PENDENTES -->
-<div class="card shadow-sm mb-4">
+<div class="card shadow-sm mb-4" id="vacinas-pendentes">
     <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
         <span><i class="bi bi-eyedropper text-success"></i> Vacinas Aplicadas Aguardando Pagamento</span>
         <span class="badge bg-warning text-dark"><?= count($pendentes) ?></span>
@@ -595,7 +605,7 @@ fin_render_topo($conexao, 'pendencias', 'Pendências e Previsão de Receita', 'R
     <div class="table-responsive">
         <?php if (!$temViewVencer): ?>
             <div class="p-3 text-muted small">
-                View <code>vw_vacinas_a_vencer</code> não encontrada. Importe <code>banco/04_vacinas.sql</code> para visualizar a previsão.
+                A previsão de reforços está indisponível. Confira se a view <code>vw_vacinas_a_vencer</code> é compatível com o cadastro de animais.
             </div>
         <?php else: ?>
             <table class="table table-sm table-hover align-middle mb-0">

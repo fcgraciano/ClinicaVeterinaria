@@ -2,7 +2,9 @@
 require_once __DIR__ . '/_helpers.php';
 
 $esquema = fin_esquema($conexao);
-$mensagem = '';
+$recebidoId = (int) ($_SESSION['pagamento_vacina_recebido'] ?? 0);
+unset($_SESSION['pagamento_vacina_recebido']);
+$mensagem = $recebidoId > 0 ? 'Pagamento da vacina #' . $recebidoId . ' recebido com sucesso.' : '';
 $tipoMensagem = 'success';
 
 // 1. Anulação de pagamento (POST)
@@ -226,7 +228,7 @@ fin_render_topo($conexao, 'historico', 'Histórico, Recibos e Anulações', 'Con
                 </tr>
             <?php else: ?>
                 <?php foreach ($pagamentos as $item): ?>
-                    <tr>
+                    <tr id="pagamento-<?= (int) $item['id'] ?>" <?= (int) $item['id'] === $recebidoId ? 'class="table-success"' : '' ?>>
                         <td>#<?= (int) $item['id'] ?></td>
                         <td><?= h(data_br($item['data_pagamento'])) ?></td>
                         <td>

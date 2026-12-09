@@ -36,169 +36,57 @@ function data_proxima_dose_sugerida($dataAplicacao)
 
 $mensagensOk = [
     'aplicacao' => 'Aplicação registrada com triagem, peso e estoque atualizado!',
-    'pagamento' => 'Status de pagamento atualizado!',
 ];
 $ok = $_GET['ok'] ?? '';
 if (!is_string($ok)) {
     $ok = '';
 }
 
-// Os animais vem do registro do modulo de Cadastro (tabela animais).
+// Bancos anteriores à migração de Cadastro ainda usam Animalid e DataNascimento.
+$colunasAnimais = array_map('strtolower', array_column(
+    mysqli_fetch_all(mysqli_query($conexao, 'SHOW COLUMNS FROM animais'), MYSQLI_ASSOC),
+    'Field'
+));
+$chaveAnimal = in_array('id', $colunasAnimais, true) ? 'id' : 'Animalid';
+$nascimentoAnimal = 'NULL';
+if (in_array('data_nascimento', $colunasAnimais, true)) {
+    $nascimentoAnimal = 'a.data_nascimento';
+} elseif (in_array('datanascimento', $colunasAnimais, true)) {
+    $nascimentoAnimal = 'a.DataNascimento';
+}
+$filtrosAnimal = [];
+if (in_array('ativo', $colunasAnimais, true)) {
+    $filtrosAnimal[] = 'a.ativo = 1';
+}
+if (in_array('data_obito', $colunasAnimais, true)) {
+    $filtrosAnimal[] = 'a.data_obito IS NULL';
+}
+$filtroAnimal = $filtrosAnimal ? ' AND ' . implode(' AND ', $filtrosAnimal) : '';
+$temTutor = in_array('tutor_id', $colunasAnimais, true)
+    && mysqli_num_rows(mysqli_query($conexao, "SHOW TABLES LIKE 'tutores'")) > 0;
+$nomeTutor = $temTutor ? 't.nome' : 'NULL';
+$joinTutor = $temTutor ? 'LEFT JOIN tutores t ON t.id = a.tutor_id' : '';
+$corAnimal = in_array('cor', $colunasAnimais, true) ? 'a.cor' : 'NULL';
+$racaAnimal = in_array('raca', $colunasAnimais, true) ? 'a.raca' : 'NULL';
+
 $animais = mysqli_fetch_all(
     mysqli_query(
         $conexao,
-        'SELECT a.id, a.nome, a.especie, a.raca, a.data_nascimento, a.cor,
-                t.nome AS tutor_nome
+        "SELECT a.$chaveAnimal AS id, a.nome AS nome, a.especie AS especie,
+                $racaAnimal AS raca, $nascimentoAnimal AS data_nascimento, $corAnimal AS cor,
+                $nomeTutor AS tutor_nome
            FROM animais a
-           LEFT JOIN tutores t ON t.id = a.tutor_id
-          WHERE a.ativo = 1
-            AND a.data_obito IS NULL
-          ORDER BY a.nome'
+           $joinTutor
+          WHERE 1 = 1 $filtroAnimal
+          ORDER BY a.nome"
     ),
     MYSQLI_ASSOC
 );
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
-    $acao = $_POST['acao'] ?? 'aplicar';
-
-    // Mantém a busca ativa após as ações de pagamento/aplicação
+    // Mantém a busca ativa após registrar a aplicação
     $buscaPost = $_POST['busca'] ?? '';
     $buscaPost = is_string($buscaPost) ? mb_substr(trim($buscaPost), 0, 100) : '';
-
-    // Alterna o pagamento de uma aplicação já registrada
-    if ($acao === 'alternar_pagamento') {
-        $aplicacaoid = (int) ($_POST['aplicacaoid'] ?? 0);
-        $erroPagamento = '';
-
-        if ($aplicacaoid > 0) {
-            $stmt = mysqli_prepare(
-                $conexao,
-                'SELECT va.id, va.pago, va.pagamento_id, va.valor, va.animal_id, va.vacina_id, va.dose,
-                        an.nome AS animal_nome, v.TipoVacina AS tipo_vacina
-                   FROM vacinas_aplicadas va
-                   LEFT JOIN animais an ON an.id = va.animal_id
-                   LEFT JOIN vacinas v  ON v.Vacinaid  = va.vacina_id
-                  WHERE va.id = ?'
-            );
-            mysqli_stmt_bind_param($stmt, 'i', $aplicacaoid);
-            mysqli_stmt_execute($stmt);
-            $resultado = mysqli_stmt_get_result($stmt);
-            $aplicacaoAtual = $resultado ? mysqli_fetch_assoc($resultado) : null;
-            mysqli_stmt_close($stmt);
-
-            if ($aplicacaoAtual) {
-                mysqli_begin_transaction($conexao);
-
-                try {
-                    if ((int) $aplicacaoAtual['pago'] === 1) {
-                        // Desvincula a aplicação e mantém o lançamento anulado no histórico.
-                        $stmt = mysqli_prepare(
-                            $conexao,
-                            'UPDATE vacinas_aplicadas SET pago = 0, pagamento_id = NULL WHERE id = ?'
-                        );
-                        mysqli_stmt_bind_param($stmt, 'i', $aplicacaoid);
-
-                        if (!mysqli_stmt_execute($stmt)) {
-                            throw new Exception('Erro ao atualizar o pagamento: ' . mysqli_error($conexao));
-                        }
-                        mysqli_stmt_close($stmt);
-
-                        if (!empty($aplicacaoAtual['pagamento_id'])) {
-                            $pagamentoIdAtual = (int) $aplicacaoAtual['pagamento_id'];
-                            $stmt = mysqli_prepare(
-                                $conexao,
-                                "UPDATE pagamentos
-                                    SET status = 'anulado',
-                                        motivo_anulacao = 'Desmarcado no módulo de vacinas',
-                                        anulado_em = NOW()
-                                  WHERE id = ? AND status = 'pago'"
-                            );
-                            mysqli_stmt_bind_param($stmt, 'i', $pagamentoIdAtual);
-
-                            if (!mysqli_stmt_execute($stmt)) {
-                                throw new Exception('Erro ao anular o pagamento: ' . mysqli_error($conexao));
-                            }
-                            mysqli_stmt_close($stmt);
-                        }
-                    } else {
-                        // Marca como pago e lança no financeiro
-                        $valor = (float) $aplicacaoAtual['valor'];
-
-                        // Aplicações antigas sem valor salvo: busca pelo lote
-                        if ($valor <= 0) {
-                            $vacinaIdAtual = (int) $aplicacaoAtual['vacina_id'];
-                            $stmt = mysqli_prepare(
-                                $conexao,
-                                'SELECT Valor FROM vacinas WHERE Vacinaid = ?'
-                            );
-                            mysqli_stmt_bind_param($stmt, 'i', $vacinaIdAtual);
-                            mysqli_stmt_execute($stmt);
-                            $resultado = mysqli_stmt_get_result($stmt);
-                            $lote = $resultado ? mysqli_fetch_assoc($resultado) : null;
-                            mysqli_stmt_close($stmt);
-
-                            if ($lote) {
-                                $dosesAtual = max(1, (int) $aplicacaoAtual['dose']);
-                                $valor = round((float) $lote['Valor'] * $dosesAtual, 2);
-                            }
-                        }
-
-                        $dataPagamento = date('Y-m-d');
-                        $animalid = (int) $aplicacaoAtual['animal_id'];
-                        $descricao = mb_substr(
-                            'Vacina ' . ($aplicacaoAtual['tipo_vacina'] ?: 'Aplicação')
-                            . ' - ' . ($aplicacaoAtual['animal_nome'] ?: 'Animal #' . $animalid),
-                            0,
-                            150
-                        );
-
-                        $stmt = mysqli_prepare(
-                            $conexao,
-                            "INSERT INTO pagamentos (descricao, categoria, valor_bruto, valor, data_pagamento, animal_id, tutor_id, origem, referencia_id, status)
-                             VALUES (?, 'Vacina', ?, ?, ?, ?, (SELECT tutor_id FROM animais WHERE id = ?), 'vacina', ?, 'pago')"
-                        );
-                        mysqli_stmt_bind_param($stmt, 'sddsiii', $descricao, $valor, $valor, $dataPagamento, $animalid, $animalid, $aplicacaoid);
-
-                        if (!mysqli_stmt_execute($stmt)) {
-                            throw new Exception('Erro ao registrar o pagamento: ' . mysqli_error($conexao));
-                        }
-
-                        $pagamentoid = mysqli_insert_id($conexao);
-                        mysqli_stmt_close($stmt);
-
-                        $stmt = mysqli_prepare(
-                            $conexao,
-                            'UPDATE vacinas_aplicadas
-                                SET pago = 1, pagamento_id = ?, valor = ?
-                              WHERE id = ?'
-                        );
-                        mysqli_stmt_bind_param($stmt, 'idi', $pagamentoid, $valor, $aplicacaoid);
-
-                        if (!mysqli_stmt_execute($stmt)) {
-                            throw new Exception('Erro ao atualizar o pagamento: ' . mysqli_error($conexao));
-                        }
-                        mysqli_stmt_close($stmt);
-                    }
-
-                    mysqli_commit($conexao);
-                } catch (Exception $e) {
-                    mysqli_rollback($conexao);
-                    $erroPagamento = $e->getMessage();
-                }
-            }
-        }
-
-        $parametrosRetorno = $buscaPost !== '' ? ['busca' => $buscaPost] : [];
-
-        if ($erroPagamento === '') {
-            $parametrosRetorno['ok'] = 'pagamento';
-        } else {
-            $parametrosRetorno['erro_pagamento'] = 1;
-        }
-
-        header('Location: aplicacao.php?' . http_build_query($parametrosRetorno));
-        exit;
-    }
 
     $animalid    = (int) ($_POST['animalid'] ?? 0);
     $vacinaid    = (int) ($_POST['vacinaid'] ?? 0);
@@ -208,7 +96,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $triagem     = trim($_POST['triagem'] ?? '');
     $peso        = peso_para_float($_POST['peso'] ?? '');
     $observacoes = trim($_POST['observacoes'] ?? '');
-    $pago        = ($_POST['pago'] ?? '0') === '1' ? 1 : 0;
 
     if ($animalid <= 0) {
         $erro = 'Selecione o animal.';
@@ -236,14 +123,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $erro = 'As observações devem ter no máximo 500 caracteres.';
     } else {
         // Confere se o animal existe
-        $stmt = mysqli_prepare($conexao, 'SELECT id, nome FROM animais WHERE id = ?');
+        $stmt = mysqli_prepare($conexao, "SELECT $chaveAnimal FROM animais WHERE $chaveAnimal = ?");
         mysqli_stmt_bind_param($stmt, 'i', $animalid);
         mysqli_stmt_execute($stmt);
         $resultadoAnimal = mysqli_stmt_get_result($stmt);
         $animalDados = $resultadoAnimal ? mysqli_fetch_assoc($resultadoAnimal) : null;
         mysqli_stmt_close($stmt);
         $animalExiste = (bool) $animalDados;
-        $animalNome = $animalDados ? $animalDados['nome'] : ('Animal #' . $animalid);
 
         if (!$animalExiste) {
             $erro = 'Selecione um animal válido.';
@@ -251,7 +137,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             // Busca o lote escolhido
             $stmt = mysqli_prepare(
                 $conexao,
-                'SELECT Vacinaid, TipoVacina, QuantidadeLote, DataValidade, Valor
+                'SELECT Vacinaid, QuantidadeLote, DataValidade, Valor
                    FROM vacinas
                   WHERE Vacinaid = ?'
             );
@@ -299,11 +185,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                         $conexao,
                         'INSERT INTO vacinas_aplicadas
                             (animal_id, vacina_id, dose, data_aplicacao, triagem, peso, data_proxima_dose, observacoes, pago, valor)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)'
                     );
                     mysqli_stmt_bind_param(
                         $stmt,
-                        'iiissdssid',
+                        'iiissdssd',
                         $animalid,
                         $vacinaid,
                         $doseInt,
@@ -312,7 +198,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                         $peso,
                         $retornoParam,
                         $obsParam,
-                        $pago,
                         $valorAplicacao
                     );
 
@@ -320,39 +205,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                         throw new Exception('Erro ao salvar a aplicação: ' . mysqli_error($conexao));
                     }
 
-                    $aplicacaoid = mysqli_insert_id($conexao);
                     mysqli_stmt_close($stmt);
-
-                    // Se já foi marcada como paga, registra no financeiro
-                    if ($pago === 1) {
-                        $dataPagamento = date('Y-m-d');
-                        $descricao = mb_substr('Vacina ' . $vacina['TipoVacina'] . ' - ' . $animalNome, 0, 150);
-
-                        $stmt = mysqli_prepare(
-                            $conexao,
-                            "INSERT INTO pagamentos (descricao, categoria, valor_bruto, valor, data_pagamento, animal_id, tutor_id, origem, referencia_id, status)
-                             VALUES (?, 'Vacina', ?, ?, ?, ?, (SELECT tutor_id FROM animais WHERE id = ?), 'vacina', ?, 'pago')"
-                        );
-                        mysqli_stmt_bind_param($stmt, 'sddsiii', $descricao, $valorAplicacao, $valorAplicacao, $dataPagamento, $animalid, $animalid, $aplicacaoid);
-
-                        if (!mysqli_stmt_execute($stmt)) {
-                            throw new Exception('Erro ao registrar o pagamento: ' . mysqli_error($conexao));
-                        }
-
-                        $pagamentoid = mysqli_insert_id($conexao);
-                        mysqli_stmt_close($stmt);
-
-                        $stmt = mysqli_prepare(
-                            $conexao,
-                            'UPDATE vacinas_aplicadas SET pagamento_id = ? WHERE id = ?'
-                        );
-                        mysqli_stmt_bind_param($stmt, 'ii', $pagamentoid, $aplicacaoid);
-
-                        if (!mysqli_stmt_execute($stmt)) {
-                            throw new Exception('Erro ao vincular o pagamento: ' . mysqli_error($conexao));
-                        }
-                        mysqli_stmt_close($stmt);
-                    }
 
                     mysqli_commit($conexao);
 
@@ -368,10 +221,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
         }
     }
-}
-
-if ($erro === '' && isset($_GET['erro_pagamento'])) {
-    $erro = 'Não foi possível atualizar o pagamento. Tente novamente.';
 }
 
 // Lotes disponíveis para aplicação (com estoque e dentro da validade)
@@ -407,7 +256,6 @@ if ($animalPreSelecionado > 0) {
     }
 }
 
-$pagoSelecionado = ($_POST['pago'] ?? '0') === '1';
 
 // Sugestão automática de retorno: 7 dias após a aplicação.
 // O valor pode ser alterado manualmente no formulário.
@@ -426,11 +274,11 @@ $busca = is_string($buscaParam) ? trim($buscaParam) : '';
 $busca = mb_substr($busca, 0, 100);
 $buscaAtiva = $busca !== '';
 
-$sqlAplicacoes = 'SELECT va.id, va.animal_id, va.data_aplicacao, va.data_proxima_dose, va.dose,
+$sqlAplicacoes = "SELECT va.id, va.animal_id, va.data_aplicacao, va.data_proxima_dose, va.dose,
                          va.triagem, va.peso, va.pago, v.TipoVacina, an.nome AS Animal
                     FROM vacinas_aplicadas va
                     JOIN vacinas v ON v.Vacinaid = va.vacina_id
-                    LEFT JOIN animais an ON an.id = va.animal_id';
+                    LEFT JOIN animais an ON an.$chaveAnimal = va.animal_id";
 
 $condicoesBusca = [];
 $parametrosBusca = [];
@@ -472,24 +320,23 @@ if ($buscaAtiva) {
 $animaisSemAplicacao = [];
 
 if ($buscaAtiva) {
-    $sqlAnimais = 'SELECT an.id, an.nome
-                     FROM animais an
-                     LEFT JOIN vacinas_aplicadas va ON va.animal_id = an.id
+    $sqlAnimais = "SELECT a.$chaveAnimal AS id, a.nome AS nome
+                     FROM animais a
+                     LEFT JOIN vacinas_aplicadas va ON va.animal_id = a.$chaveAnimal
                     WHERE va.id IS NULL
-                      AND an.ativo = 1
-                      AND an.data_obito IS NULL
-                      AND (an.nome LIKE ?';
+                      $filtroAnimal
+                      AND (a.nome LIKE ?";
 
     $parametrosAnimais = [$termoLike];
     $tiposAnimais = 's';
 
     if (ctype_digit($busca)) {
-        $sqlAnimais .= ' OR an.id = ?';
+        $sqlAnimais .= " OR a.$chaveAnimal = ?";
         $parametrosAnimais[] = (int) $busca;
         $tiposAnimais .= 'i';
     }
 
-    $sqlAnimais .= ') ORDER BY an.nome';
+    $sqlAnimais .= ') ORDER BY a.nome';
 
     $stmt = mysqli_prepare($conexao, $sqlAnimais);
     mysqli_stmt_bind_param($stmt, $tiposAnimais, ...$parametrosAnimais);
@@ -520,7 +367,10 @@ include __DIR__ . '/../includes/cabecalho.php';
 <?php endif; ?>
 
 <?php if (isset($mensagensOk[$ok])): ?>
-    <div class="alert alert-success"><?= h($mensagensOk[$ok]) ?></div>
+    <div class="alert alert-success">
+        <?= h($mensagensOk[$ok]) ?>
+        <a href="../financeiro/pendencias.php#vacinas-pendentes" class="alert-link">Ver pendências no financeiro</a>
+    </div>
 <?php endif; ?>
 
 <?php if (count($animais) === 0): ?>
@@ -548,13 +398,11 @@ include __DIR__ . '/../includes/cabecalho.php';
                 </h2>
 
                 <form method="post" action="aplicacao.php" id="formAplicacao" class="row g-3" novalidate>
-                    <input type="hidden" name="acao" value="aplicar">
                     <input type="hidden" name="busca" value="<?= h($busca) ?>">
                     <input type="hidden" name="animalid" id="animalid"
                            value="<?= $animalSelecionado ? (int) $animalSelecionado['id'] : '' ?>">
                     <input type="hidden" name="vacinaid" id="vacinaid" value="">
                     <input type="hidden" name="dose" id="dose" value="">
-                    <input type="hidden" name="pago" id="pago" value="<?= $pagoSelecionado ? '1' : '0' ?>">
 
                     <div class="col-12">
                         <label class="form-label">Animal</label>
@@ -615,15 +463,6 @@ include __DIR__ . '/../includes/cabecalho.php';
                         <input type="text" class="form-control" id="peso" name="peso"
                                inputmode="decimal" placeholder="Ex.: 12,5" required
                                value="<?= h($_POST['peso'] ?? '') ?>">
-                    </div>
-
-                    <div class="col-12 col-sm-6">
-                        <label class="form-label d-block">Pagamento</label>
-                        <button type="button" id="botaoPago"
-                                class="btn w-100 <?= $pagoSelecionado ? 'btn-success' : 'btn-danger' ?>"
-                                aria-pressed="<?= $pagoSelecionado ? 'true' : 'false' ?>">
-                            <?= $pagoSelecionado ? 'PAGO' : 'NÃO PAGO' ?>
-                        </button>
                     </div>
 
                     <div class="col-12">
@@ -731,15 +570,11 @@ include __DIR__ . '/../includes/cabecalho.php';
                                         <td><?= data_br($item['data_aplicacao']) ?></td>
                                         <td><?= data_br($item['data_proxima_dose']) ?></td>
                                         <td>
-                                            <form method="post" action="aplicacao.php" class="d-inline">
-                                                <input type="hidden" name="acao" value="alternar_pagamento">
-                                                <input type="hidden" name="busca" value="<?= h($busca) ?>">
-                                                <input type="hidden" name="aplicacaoid" value="<?= (int) $item['id'] ?>">
-                                                <button type="submit"
-                                                        class="btn btn-sm <?= (int) $item['pago'] === 1 ? 'btn-success' : 'btn-danger' ?>">
-                                                    <?= (int) $item['pago'] === 1 ? 'PAGO' : 'NÃO PAGO' ?>
-                                                </button>
-                                            </form>
+                                            <?php if ((int) $item['pago'] === 1): ?>
+                                                <span class="badge text-bg-success">Pago</span>
+                                            <?php else: ?>
+                                                <a href="../financeiro/pendencias.php#vacinas-pendentes" class="btn btn-sm btn-outline-warning">Pendente</a>
+                                            <?php endif; ?>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -970,31 +805,6 @@ include __DIR__ . '/../includes/cabecalho.php';
         if (mensagemVazio) {
             mensagemVazio.classList.toggle('d-none', visiveis > 0);
         }
-    }
-
-    // ---------- Botão de pagamento ----------
-    const botaoPago = document.getElementById('botaoPago');
-    const pagoInput = document.getElementById('pago');
-
-    function atualizarBotaoPago() {
-        if (!botaoPago || !pagoInput) {
-            return;
-        }
-
-        const pago = pagoInput.value === '1';
-        botaoPago.textContent = pago ? 'PAGO' : 'NÃO PAGO';
-        botaoPago.classList.toggle('btn-success', pago);
-        botaoPago.classList.toggle('btn-danger', !pago);
-        botaoPago.setAttribute('aria-pressed', pago ? 'true' : 'false');
-    }
-
-    if (botaoPago && pagoInput) {
-        botaoPago.addEventListener('click', function () {
-            pagoInput.value = pagoInput.value === '1' ? '0' : '1';
-            atualizarBotaoPago();
-        });
-
-        atualizarBotaoPago();
     }
 
     // ---------- Modal de animais ----------
