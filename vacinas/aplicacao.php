@@ -91,7 +91,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
                 try {
                     if ((int) $aplicacaoAtual['pago'] === 1) {
-                        // Primeiro desvincula da aplicação, depois remove o lançamento do financeiro
+                        // Desvincula a aplicação e mantém o lançamento anulado no histórico.
                         $stmt = mysqli_prepare(
                             $conexao,
                             'UPDATE vacinas_aplicadas SET pago = 0, pagamento_id = NULL WHERE id = ?'
@@ -154,10 +154,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
                         $stmt = mysqli_prepare(
                             $conexao,
-                            "INSERT INTO pagamentos (descricao, categoria, valor, data_pagamento, animal_id, status)
-                             VALUES (?, 'Vacina', ?, ?, ?, 'pago')"
+                            "INSERT INTO pagamentos (descricao, categoria, valor_bruto, valor, data_pagamento, animal_id, tutor_id, origem, referencia_id, status)
+                             VALUES (?, 'Vacina', ?, ?, ?, ?, (SELECT tutor_id FROM animais WHERE id = ?), 'vacina', ?, 'pago')"
                         );
-                        mysqli_stmt_bind_param($stmt, 'sdsi', $descricao, $valor, $dataPagamento, $animalid);
+                        mysqli_stmt_bind_param($stmt, 'sddsiii', $descricao, $valor, $valor, $dataPagamento, $animalid, $animalid, $aplicacaoid);
 
                         if (!mysqli_stmt_execute($stmt)) {
                             throw new Exception('Erro ao registrar o pagamento: ' . mysqli_error($conexao));
@@ -330,10 +330,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
                         $stmt = mysqli_prepare(
                             $conexao,
-                            "INSERT INTO pagamentos (descricao, categoria, valor, data_pagamento, animal_id, status)
-                             VALUES (?, 'Vacina', ?, ?, ?, 'pago')"
+                            "INSERT INTO pagamentos (descricao, categoria, valor_bruto, valor, data_pagamento, animal_id, tutor_id, origem, referencia_id, status)
+                             VALUES (?, 'Vacina', ?, ?, ?, ?, (SELECT tutor_id FROM animais WHERE id = ?), 'vacina', ?, 'pago')"
                         );
-                        mysqli_stmt_bind_param($stmt, 'sdsi', $descricao, $valorAplicacao, $dataPagamento, $animalid);
+                        mysqli_stmt_bind_param($stmt, 'sddsiii', $descricao, $valorAplicacao, $valorAplicacao, $dataPagamento, $animalid, $animalid, $aplicacaoid);
 
                         if (!mysqli_stmt_execute($stmt)) {
                             throw new Exception('Erro ao registrar o pagamento: ' . mysqli_error($conexao));
@@ -503,6 +503,7 @@ $totalResultados = count($aplicacoes) + count($animaisSemAplicacao);
 
 include __DIR__ . '/../includes/cabecalho.php';
 ?>
+
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
     <div>

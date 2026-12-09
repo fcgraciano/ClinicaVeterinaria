@@ -1,4 +1,4 @@
-<?php include '../includes/cabecalho.php'; ?>
+<?php  include '../includes/cabecalho.php'; ?>
 
 <style>
     .cadastro-container {

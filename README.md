@@ -17,7 +17,7 @@ git pull
 
 1. Coloque a pasta em `C:\xampp\htdocs\ClinicaVeterinaria`
 2. Ligue o **Apache** e o **MySQL** no XAMPP
-3. No phpMyAdmin, rode `banco/00_criar_banco.sql`, `banco/01_cadastro.sql` (tutores e animais), `banco/04_vacinas.sql`, `banco/05_faturamento_vacinas.sql` e, por último, `banco/07_cadastro_compat.sql` (aproxima o banco de cadastro do financeiro/vacinas).
+3. No phpMyAdmin, execute, nesta ordem, os scripts de `banco/`: `00_criar_banco.sql`, `01_cadastro.sql`, `03_prontuario.sql` e `03_prontuario_auto_increment.sql` (com `patas_db` selecionado), `04_vacinas.sql`, `05_faturamento_vacinas.sql` e `06_financeiro.sql`. Em bancos antigos com o esquema legado, execute também `07_cadastro_compat.sql` e `08_pagamentos_compat.sql` antes de `04_vacinas.sql`.
 4. Rode também `banco/01_autenticacao.sql` no phpMyAdmin para criar as tabelas de usuários e grupos.
 5. Abra `http://localhost/ClinicaVeterinaria/Usuarios/PrimeiroAcesso.php` e crie o primeiro administrador. A página bloqueia novos cadastros depois que a primeira conta existe.
 6. Entre em `http://localhost/ClinicaVeterinaria` com o e-mail e senha escolhidos.
